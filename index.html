@@ -786,6 +786,7 @@ grey = Friday and Saturday
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn2" id="generateWeekly" type="button">Generate weekly report</button>
         <button class="btn2 admin-export" id="exportWeekly" type="button">Export weekly CSV</button>
+        <button class="btn2 admin-export" id="exportWeeklyImg" type="button">Export weekly HD Image (3:2)</button>
       </div>
       <div id="weeklyReport" style="margin-top:12px"></div>
     </div>
@@ -3179,6 +3180,95 @@ $('#generateWeekly').onclick=generateWeeklyReport;
 $('#generateMonthly').onclick=generateMonthlyReport;
 $('#exportWeekly').onclick=()=>makeReportCsv('COOPLab_Weekly_Attendance_'+(cachedWeeklyReport.label.replace(/ to /g,'_')||'report')+'.csv',cachedWeeklyReport.label,cachedWeeklyReport.rows);
 $('#exportMonthly').onclick=()=>makeReportCsv('COOPLab_Monthly_Attendance_'+(cachedMonthlyReport.label||'report')+'.csv',cachedMonthlyReport.label,cachedMonthlyReport.rows);
+
+/* ---------- weekly report HD image (1536 x 1024, 3:2) ---------- */
+$('#exportWeeklyImg').onclick=async()=>{
+ if(!IS_ADMIN){alert('Only an authenticated admin can export reports.');return;}
+ if(typeof html2canvas==='undefined'){
+  alert('Image export library did not load. Check your internet connection and try again.');
+  return;
+ }
+ generateWeeklyReport(); // make sure the selected week is up to date
+ const label=cachedWeeklyReport.label, wrows=cachedWeeklyReport.rows;
+ if(!wrows.length){alert('No attendance records found for this period.');return;}
+ const btn=$('#exportWeeklyImg');
+ const oldText=btn.textContent;
+ btn.disabled=true;
+ btn.textContent='Rendering HD image...';
+ const W=1536,H=1024,FOOT=64,PADX=48;
+ const totalMin=wrows.reduce((a,r)=>a+r.minutes,0);
+ const totalEnt=wrows.reduce((a,r)=>a+r.entries,0);
+ const host=document.createElement('div');
+ host.id='expHost';
+ host.style.cssText='position:fixed;left:-20000px;top:0;width:'+W+'px;z-index:-1;pointer-events:none';
+ document.body.appendChild(host);
+ try{
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  const page=document.createElement('div');
+  page.className='exp-page';
+  page.innerHTML=
+   `<div class="exp-head">
+     <div class="exp-brand">
+      <div class="exp-mark">CU</div>
+      <div>
+       <div class="exp-title">Coastal Ocean Observation &amp; Prediction Lab (COOPLab)</div>
+       <div class="exp-sub">Department of Oceanography, University of Chittagong</div>
+      </div>
+     </div>
+     <div class="exp-day">
+      <div class="exp-date">Weekly report: ${label}</div>
+      <div class="exp-meta">${wrows.length} student${wrows.length>1?'s':''} · ${totalEnt} entr${totalEnt===1?'y':'ies'} · ${fmt(totalMin)} in total</div>
+     </div>
+    </div>
+    <div class="exp-body"><div class="exp-scale">
+     <table class="exp-table">
+      <colgroup><col style="width:24%"><col style="width:8%"><col style="width:9%"><col style="width:13%"><col style="width:46%"></colgroup>
+      <thead><tr><th>Student</th><th>Days</th><th>Entries</th><th>Total time</th><th>Working Summary</th></tr></thead>
+      <tbody>${wrows.map(r=>
+       `<tr><td><b>${esc(r.name)}</b><br><span style="color:#5f7280;font-size:.85em">${esc(r.sid)}</span></td><td><b>${r.days}</b></td><td><b>${r.entries}</b></td><td><span class="exp-total">${fmt(r.minutes)}</span></td><td>${esc(r.activities||'-')}</td></tr>`).join('')}</tbody>
+     </table>
+    </div></div>
+    <div class="exp-foot"><span>Weekly attendance report · ${label} (Saturday–Friday)</span><span>${W} × ${H} (3:2)</span></div>`;
+  host.appendChild(page);
+  // Fit ALL rows into this single 3:2 image: shrink the table content until it fits.
+  const inner=page.querySelector('.exp-scale');
+  const baseW=W-PADX*2;
+  const top=inner.getBoundingClientRect().top-page.getBoundingClientRect().top;
+  const avail=H-FOOT-12-top;
+  let sc=1;
+  for(;sc>0.12;sc=Math.round((sc-0.02)*100)/100){
+   inner.style.width=(baseW/sc)+'px';
+   inner.style.transform='scale('+sc+')';
+   if(inner.offsetHeight*sc<=avail)break;
+  }
+  const opts={width:W,height:H,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:W,windowHeight:H,
+   onclone:doc=>{const h=doc.getElementById('expHost');if(h){h.style.left='0';h.style.zIndex='0';}}};
+  let blob=null,used=0;
+  for(const k of [3,2.5,2,1.5,1]){
+   try{
+    const canvas=await html2canvas(page,{...opts,scale:k});
+    blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+    if(blob){used=k;break;}
+   }catch(err){console.warn('Scale '+k+' failed, trying lower',err);}
+  }
+  if(!blob){alert('The browser could not create the image. Try a desktop browser.');return;}
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='COOPLab_Weekly_Report_'+label.replace(/ to /g,'_')+'_'+(W*used)+'x'+(H*used)+'.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+ }catch(e){
+  console.error(e);
+  alert('Image export failed. Please try again.');
+ }finally{
+  host.remove();
+  btn.disabled=false;
+  btn.textContent=oldText;
+ }
+};
 
 function download(name,lines){
 
