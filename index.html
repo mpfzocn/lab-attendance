@@ -417,6 +417,23 @@ body.is-admin .edit-col{display:table-cell}
 .exp-table tbody tr:nth-child(even) td{background:#f7fafb}
 .exp-total{display:inline-block;background:#e6f3f8;color:#155e75;border-radius:999px;padding:3px 12px;font-weight:700}
 .exp-foot{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex!important;align-items:center;justify-content:space-between;padding:0 48px;border-top:2px solid #0e7490;font-size:15px;color:#5f7280}
+
+/* ===== Field Work tab (home) ===== */
+.home-tabs{display:flex;gap:6px;grid-column:1/-1;border-bottom:1px solid var(--line)}
+.home-tab{border:0;background:none;padding:11px 16px;font:600 14px 'IBM Plex Sans',sans-serif;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer;min-height:44px}
+.home-tab:hover{color:var(--teal-d)}
+.home-tab.active{color:var(--teal-d);border-bottom-color:var(--teal)}
+#mobileDashboard[data-tab="field"]>:not(.home-tabs):not(#fieldWorkPanel){display:none!important}
+#mobileDashboard:not([data-tab="field"])>#fieldWorkPanel{display:none}
+#fieldWorkPanel{grid-column:1/-1;margin-bottom:0}
+.fw-who{min-height:26px;margin-top:6px;font-weight:600;font-size:14.5px}
+.fw-who.ok{color:var(--green)}.fw-who.bad{color:var(--bad)}
+.fw-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#fwMsg{min-height:22px;margin-top:8px;font-size:14px}
+#fwSave{width:100%;margin-top:16px;background:var(--teal)}
+#fwSave:hover{background:var(--teal-d)}
+.fw-recent{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+@media(min-width:760px){.fw-form{max-width:560px}}
 </style>
 </head>
 
@@ -446,7 +463,11 @@ body.is-admin .edit-col{display:table-cell}
 <main class="wrap">
 
 
-<section class="mobile-dashboard" id="mobileDashboard" aria-label="Research lab dashboard">
+<section class="mobile-dashboard" id="mobileDashboard" aria-label="Research lab dashboard" data-tab="dash">
+ <div class="home-tabs" role="tablist" aria-label="Home sections">
+  <button class="home-tab active" type="button" role="tab" aria-selected="true" data-tab="dash">Research Lab Dashboard</button>
+  <button class="home-tab" type="button" role="tab" aria-selected="false" data-tab="field">Field Work</button>
+ </div>
  <div class="dash-welcome">
   <div><h2>Research Lab Dashboard</h2><p id="dashDate">COOPLab · Department of Oceanography</p></div>
   <span class="connection-pill" id="dashConnection"><i></i><span>Checking connection</span></span>
@@ -486,6 +507,41 @@ body.is-admin .edit-col{display:table-cell}
    <button class="quick-link" type="button" data-go="projects"><span>▤</span>Projects</button>
    <button class="quick-link" type="button" data-go="more"><span>▦</span>Reports & notices</button>
    <button class="quick-link" type="button" id="adminAccessBtn"><span>⚙</span>Admin tools</button>
+  </div>
+ </section>
+ <section class="card" id="fieldWorkPanel" aria-label="Field work entry">
+  <h2>Field Work</h2>
+  <p class="sub">Record a field visit. Enter your ID, the date, in and out time, and where the field work was done.</p>
+  <form class="fw-form" id="fwForm" autocomplete="off" onsubmit="return false">
+   <label for="fwSid" style="margin-top:0">Student ID</label>
+   <input id="fwSid" inputmode="numeric" maxlength="8" placeholder="e.g. 22902012">
+   <div class="fw-who" id="fwWho" aria-live="polite"></div>
+
+   <label for="fwDate">Date</label>
+   <input type="date" id="fwDate">
+
+   <label id="fwLin">In time</label>
+   <div class="tp" id="fwIn" role="group" aria-labelledby="fwLin"></div>
+
+   <label id="fwLout">Out time</label>
+   <div class="tp" id="fwOut" role="group" aria-labelledby="fwLout"></div>
+
+   <label for="fwPlace">Place of field work</label>
+   <input id="fwPlace" type="text" maxlength="200" placeholder="e.g. St. Martin's Island, Cox's Bazar">
+
+   <label>Activity</label>
+   <div class="fw-act"><span class="dur">Data collection</span><span class="small">Saved automatically with this entry.</span></div>
+
+   <label for="fwRemarks">Remarks (optional)</label>
+   <textarea id="fwRemarks" rows="2" maxlength="400" placeholder="Short note, e.g. water sampling at 5 stations"></textarea>
+
+   <button type="button" class="go in" id="fwSave">Save field work</button>
+   <div id="fwMsg" role="status" aria-live="polite"></div>
+  </form>
+
+  <div class="fw-recent">
+   <h3>Recent field work entries</h3>
+   <div id="fwList" class="activity-list"><div class="empty-note">Loading field work entries…</div></div>
   </div>
  </section>
 </section>
@@ -3980,6 +4036,144 @@ function adminDayEditor(day){
   if(ab)openEd(null,ab.getAttribute('data-add-day'));
  });
 })();
+
+
+/* ===== Field Work tab (home) ===== */
+const FW_LS='sodic_fieldwork_v1';
+const FW_ACTIVITY='Data collection';
+let fwRows=[];
+
+function setHomeTab(tab){
+ const dash=document.getElementById('mobileDashboard');
+ if(!dash)return;
+ dash.dataset.tab=tab;
+ document.querySelectorAll('.home-tab').forEach(b=>{
+  const on=b.dataset.tab===tab;
+  b.classList.toggle('active',on);
+  b.setAttribute('aria-selected',on?'true':'false');
+ });
+}
+document.querySelectorAll('.home-tab').forEach(b=>b.addEventListener('click',()=>setHomeTab(b.dataset.tab)));
+
+buildTP('fwIn');
+buildTP('fwOut');
+$('#fwDate').value=todayStr();
+
+function fwMsg(t,k){
+ const m=$('#fwMsg');
+ m.textContent=t;
+ m.style.color=k==='ok'?'var(--green)':k==='bad'?'var(--bad)':'var(--mute)';
+}
+
+function fwLocal(){
+ try{return (JSON.parse(localStorage.getItem(FW_LS))||[]).map(r=>({...r,local:true}));}
+ catch(e){return [];}
+}
+
+async function loadFieldWork(){
+ let cloud=[];
+ if(CLOUD&&sb){
+  try{
+   const {data,error}=await sb.from('field_work')
+    .select('id,student_id,date,time_in,time_out,place,activity,remarks')
+    .order('date',{ascending:false})
+    .order('time_in',{ascending:false})
+    .limit(200);
+   if(error)throw error;
+   cloud=data.map(e=>({
+    id:e.id,sid:e.student_id,date:e.date,
+    tin:String(e.time_in).slice(0,5),tout:String(e.time_out).slice(0,5),
+    place:e.place||'',activity:e.activity||FW_ACTIVITY,remarks:e.remarks||''
+   }));
+  }catch(e){console.warn('Could not load field_work table',e);}
+ }
+ fwRows=cloud.concat(fwLocal());
+}
+
+function renderFieldWork(){
+ const el=document.getElementById('fwList');
+ if(!el)return;
+ const list=fwRows.slice()
+  .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
+  .slice(0,10);
+ el.innerHTML=list.length
+  ?list.map(r=>`<div class="activity-row"><span class="activity-dot"></span><div>
+    <b>${esc(nm(r.sid))}</b>
+    <small>${esc(r.place)} · ${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))}) · ${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
+    ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
+   </div></div>`).join('')
+  :'<div class="empty-note">No field work entries yet.</div>';
+}
+
+$('#fwSid').oninput=async()=>{
+ const id=$('#fwSid').value.trim();
+ const w=$('#fwWho');
+ if(!STUDENTS[id]&&id.length>=8)await ensureStudent(id);
+ if($('#fwSid').value.trim()!==id)return;
+ if(STUDENTS[id]){w.textContent='✓ '+STUDENTS[id];w.className='fw-who ok';}
+ else if(id.length>=8){w.textContent='ID not found. Please check and try again.';w.className='fw-who bad';}
+ else{w.textContent='';w.className='fw-who';}
+};
+
+$('#fwSave').onclick=async()=>{
+ const sid=$('#fwSid').value.trim();
+ const date=$('#fwDate').value;
+ const tin=get24('fwIn'),tout=get24('fwOut');
+ const place=$('#fwPlace').value.trim();
+ const remarks=$('#fwRemarks').value.trim();
+ await ensureStudent(sid);
+ if(!STUDENTS[sid])return fwMsg('Enter a registered student ID.','bad');
+ if(!date)return fwMsg('Please choose the date.','bad');
+ if(!tin||!tout)return fwMsg('Please set both in time and out time (hour, minute, AM/PM).','bad');
+ if(tm(tout)<=tm(tin))return fwMsg('Out time must be after in time ('+t12(tin)+').','bad');
+ if(!place)return fwMsg('Please enter the place where the field work was done.','bad');
+
+ const btn=$('#fwSave');
+ btn.disabled=true;
+ fwMsg('Saving...');
+ let savedLocal=false;
+ try{
+  if(CLOUD&&sb){
+   const {error}=await sb.from('field_work').insert([{
+    student_id:sid,date,time_in:tin,time_out:tout,place,activity:FW_ACTIVITY,remarks
+   }]);
+   if(error)throw error;
+  }else{
+   throw new Error('offline');
+  }
+ }catch(e){
+  console.warn('Field work saved locally',e);
+  try{
+   const cur=JSON.parse(localStorage.getItem(FW_LS)||'[]');
+   cur.push({id:Date.now(),sid,date,tin,tout,place,activity:FW_ACTIVITY,remarks});
+   localStorage.setItem(FW_LS,JSON.stringify(cur));
+   savedLocal=true;
+  }catch(err){
+   btn.disabled=false;
+   return fwMsg('Could not save. Check the database connection (field_work table) and try again.','bad');
+  }
+ }
+ await loadFieldWork();
+ renderFieldWork();
+ fwMsg(
+  savedLocal
+   ?'Saved on this device only: the shared field_work table is not available yet. Ask the admin to set it up.'
+   :'Field work saved: '+nm(sid)+', '+place+', '+t12(tin)+' – '+t12(tout)+' ('+fmt(diff(tin,tout))+'). Activity: '+FW_ACTIVITY+'.',
+  savedLocal?'bad':'ok'
+ );
+ $('#fwSid').value='';
+ $('#fwWho').textContent='';
+ $('#fwWho').className='fw-who';
+ set24('fwIn','');set24('fwOut','');
+ $('#fwPlace').value='';$('#fwRemarks').value='';
+ btn.disabled=false;
+};
+
+(function(){
+ const prev=render;
+ render=function(){prev();renderFieldWork();};
+})();
+loadFieldWork().then(renderFieldWork);
 
 /* ---------- start ---------- */
 
