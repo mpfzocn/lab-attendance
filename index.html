@@ -827,6 +827,36 @@ grey = Friday and Saturday
 </div>
 </section>
 
+<section class="card" id="fwReportCard">
+
+<h2>Field work records</h2>
+
+<p class="sub" id="fwReportSub"></p>
+
+<div class="sc">
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Student</th>
+<th>Place</th>
+<th>In</th>
+<th>Out</th>
+<th>Duration</th>
+<th>Activity</th>
+<th>Remarks</th>
+</tr>
+</thead>
+<tbody id="fwReportTb"></tbody>
+</table>
+</div>
+
+<div class="empty" id="fwReportEmpty" hidden>
+No field work entries for this month yet.
+</div>
+
+</section>
+
 <!-- Admin-only advanced reports: weekly and monthly (collapsible) -->
 <details class="card-toggle t-admin admin-only" id="advancedReports" hidden>
   <summary>Advanced attendance reports</summary>
@@ -4103,6 +4133,29 @@ function renderFieldWork(){
     ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
    </div></div>`).join('')
   :'<div class="empty-note">No field work entries yet.</div>';
+ renderFieldWorkReport();
+}
+
+function renderFieldWorkReport(){
+ const tb=document.getElementById('fwReportTb');
+ if(!tb)return;
+ const list=fwRows.filter(r=>r.date.startsWith(ym))
+  .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin));
+ const mins=list.reduce((t,r)=>t+diff(r.tin,r.tout),0);
+ document.getElementById('fwReportSub').textContent=
+  $('#mlabel').textContent+': '+list.length+' entr'+(list.length===1?'y':'ies')+
+  (list.length?', '+fmt(mins)+' in total.':'.');
+ document.getElementById('fwReportEmpty').hidden=list.length>0;
+ tb.innerHTML=list.map(r=>`<tr>
+  <td data-l="Date">${esc(r.date)}</td>
+  <td data-l="Student"><b>${esc(nm(r.sid))}</b><div class="small">${esc(r.sid)}</div></td>
+  <td data-l="Place">${esc(r.place)}</td>
+  <td data-l="In">${t12(r.tin)}</td>
+  <td data-l="Out">${t12(r.tout)}</td>
+  <td data-l="Duration"><span class="dur">${fmt(diff(r.tin,r.tout))}</span></td>
+  <td data-l="Activity">${esc(r.activity||FW_ACTIVITY)}${r.local?'<div class="small">device only</div>':''}</td>
+  <td data-l="Remarks" class="small">${r.remarks?esc(r.remarks):'-'}</td>
+ </tr>`).join('');
 }
 
 $('#fwSid').oninput=async()=>{
