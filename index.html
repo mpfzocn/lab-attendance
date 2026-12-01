@@ -423,9 +423,29 @@ body.is-admin .edit-col{display:table-cell}
 .home-tab{border:0;background:none;padding:11px 16px;font:600 14px 'IBM Plex Sans',sans-serif;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer;min-height:44px}
 .home-tab:hover{color:var(--teal-d)}
 .home-tab.active{color:var(--teal-d);border-bottom-color:var(--teal)}
-#mobileDashboard[data-tab="field"]>:not(.home-tabs):not(#fieldWorkPanel){display:none!important}
-#mobileDashboard:not([data-tab="field"])>#fieldWorkPanel{display:none}
-#fieldWorkPanel{grid-column:1/-1;margin-bottom:0}
+#mobileDashboard[data-tab="field"]>:not(.home-tabs):not(#fieldWorkPanel),
+#mobileDashboard[data-tab="visits"]>:not(.home-tabs):not(#visitPanel){display:none!important}
+#mobileDashboard:not([data-tab="field"])>#fieldWorkPanel,
+#mobileDashboard:not([data-tab="visits"])>#visitPanel{display:none}
+#fieldWorkPanel,#visitPanel{grid-column:1/-1;margin-bottom:0}
+.home-tabs{overflow-x:auto;scrollbar-width:none}
+.home-tabs::-webkit-scrollbar{display:none}
+.home-tab{white-space:nowrap}
+/* ===== SODIC-CU Visits ===== */
+.vs-box{border:1px solid var(--line);border-radius:8px;background:#fbfcfd;padding:10px}
+.vs-box>input{margin-bottom:8px}
+.vs-pick{max-height:210px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.vs-pick label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;font-size:14.5px;font-weight:500;color:var(--ink);border-bottom:1px solid var(--line);cursor:pointer}
+.vs-pick label:last-child{border-bottom:0}
+.vs-pick label:hover{background:var(--tint)}
+.vs-pick label.on{background:#e3f4ea}
+.vs-pick input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;padding:0;accent-color:var(--teal)}
+.vs-pick small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.vs-sel{margin-top:8px;font-size:13px;color:var(--mute)}
+.vs-sel b{color:var(--green)}
+#vsMsg{min-height:22px;margin-top:8px;font-size:14px}
+#vsSave{width:100%;margin-top:16px;background:var(--teal)}
+#vsSave:hover{background:var(--teal-d)}
 .fw-who{min-height:26px;margin-top:6px;font-weight:600;font-size:14.5px}
 .fw-who.ok{color:var(--green)}.fw-who.bad{color:var(--bad)}
 .fw-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -467,6 +487,7 @@ body.is-admin .edit-col{display:table-cell}
  <div class="home-tabs" role="tablist" aria-label="Home sections">
   <button class="home-tab active" type="button" role="tab" aria-selected="true" data-tab="dash">Research Lab Dashboard</button>
   <button class="home-tab" type="button" role="tab" aria-selected="false" data-tab="field">Field Work</button>
+  <button class="home-tab" type="button" role="tab" aria-selected="false" data-tab="visits">SODIC-CU Visits</button>
  </div>
  <div class="dash-welcome">
   <div><h2>Research Lab Dashboard</h2><p id="dashDate">COOPLab · Department of Oceanography</p></div>
@@ -542,6 +563,35 @@ body.is-admin .edit-col{display:table-cell}
   <div class="fw-recent">
    <h3>Recent field work entries</h3>
    <div id="fwList" class="activity-list"><div class="empty-note">Loading field work entries…</div></div>
+  </div>
+ </section>
+ <section class="card" id="visitPanel" aria-label="SODIC-CU visits">
+  <h2>SODIC-CU Visits</h2>
+  <p class="sub">School and college groups visit SODIC-CU to learn how satellites and the ground station work. Record the institute, how many students came, and which lab students coordinated the visit.</p>
+  <form class="fw-form" id="vsForm" autocomplete="off" onsubmit="return false">
+   <label for="vsInst" style="margin-top:0">Institute name</label>
+   <input id="vsInst" type="text" maxlength="200" placeholder="e.g. Chattogram Collegiate School">
+
+   <label for="vsDate">Visit date</label>
+   <input type="date" id="vsDate">
+
+   <label for="vsCount">How many students visited</label>
+   <input id="vsCount" type="number" inputmode="numeric" min="1" max="5000" placeholder="e.g. 35">
+
+   <label>Coordinators (tick the lab students attending and coordinating this visit)</label>
+   <div class="vs-box">
+    <input id="vsFind" type="search" placeholder="Search by name or ID">
+    <div class="vs-pick" id="vsPick" role="group" aria-label="Lab students"></div>
+    <div class="vs-sel" id="vsSel">No coordinator selected.</div>
+   </div>
+
+   <button type="button" class="go in" id="vsSave">Save visit</button>
+   <div id="vsMsg" role="status" aria-live="polite"></div>
+  </form>
+
+  <div class="fw-recent">
+   <h3>Recent visits</h3>
+   <div id="vsList" class="activity-list"><div class="empty-note">Loading visits…</div></div>
   </div>
  </section>
 </section>
@@ -857,6 +907,32 @@ No field work entries for this month yet.
 
 </section>
 
+<section class="card" id="vsReportCard">
+
+<h2>SODIC-CU visits</h2>
+
+<p class="sub" id="vsReportSub"></p>
+
+<div class="sc">
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Institute</th>
+<th>Students</th>
+<th>Coordinators</th>
+</tr>
+</thead>
+<tbody id="vsReportTb"></tbody>
+</table>
+</div>
+
+<div class="empty" id="vsReportEmpty" hidden>
+No SODIC-CU visits recorded for this month yet.
+</div>
+
+</section>
+
 <!-- Admin-only advanced reports: weekly and monthly (collapsible) -->
 <details class="card-toggle t-admin admin-only" id="advancedReports" hidden>
   <summary>Advanced attendance reports</summary>
@@ -885,6 +961,7 @@ No field work entries for this month yet.
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn2" id="generateMonthly" type="button">Generate monthly report</button>
         <button class="btn2 admin-export" id="exportMonthly" type="button">Export monthly CSV</button>
+        <button class="btn2 admin-export" id="exportMonthlyImg" type="button">Export monthly HD Image (3:2)</button>
       </div>
       <div id="monthlyReport" style="margin-top:12px"></div>
     </div>
@@ -3267,17 +3344,27 @@ $('#generateMonthly').onclick=generateMonthlyReport;
 $('#exportWeekly').onclick=()=>makeReportCsv('COOPLab_Weekly_Attendance_'+(cachedWeeklyReport.label.replace(/ to /g,'_')||'report')+'.csv',cachedWeeklyReport.label,cachedWeeklyReport.rows);
 $('#exportMonthly').onclick=()=>makeReportCsv('COOPLab_Monthly_Attendance_'+(cachedMonthlyReport.label||'report')+'.csv',cachedMonthlyReport.label,cachedMonthlyReport.rows);
 
-/* ---------- weekly report HD image (1536 x 1024, 3:2) ---------- */
-$('#exportWeeklyImg').onclick=async()=>{
+/* ---------- weekly / monthly report HD image (1536 x 1024, 3:2) ---------- */
+async function exportReportImage(kind){
+ const weekly=kind==='weekly';
  if(!IS_ADMIN){alert('Only an authenticated admin can export reports.');return;}
  if(typeof html2canvas==='undefined'){
   alert('Image export library did not load. Check your internet connection and try again.');
   return;
  }
- generateWeeklyReport(); // make sure the selected week is up to date
- const label=cachedWeeklyReport.label, wrows=cachedWeeklyReport.rows;
+ if(weekly)generateWeeklyReport();else generateMonthlyReport(); // make sure the selected period is up to date
+ const cached=weekly?cachedWeeklyReport:cachedMonthlyReport;
+ const wrows=cached.rows;
+ let label=cached.label,niceLabel=label,fileKey=label.replace(/ to /g,'_');
+ if(!weekly){
+  const [yy,mm]=label.split('-').map(Number);
+  const last=pad(new Date(yy,mm,0).getDate());
+  niceLabel=new Date(yy,mm-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  label=niceLabel+' ('+cached.label+'-01 to '+cached.label+'-'+last+')';
+  fileKey=cached.label;
+ }
  if(!wrows.length){alert('No attendance records found for this period.');return;}
- const btn=$('#exportWeeklyImg');
+ const btn=$(weekly?'#exportWeeklyImg':'#exportMonthlyImg');
  const oldText=btn.textContent;
  btn.disabled=true;
  btn.textContent='Rendering HD image...';
@@ -3302,7 +3389,7 @@ $('#exportWeeklyImg').onclick=async()=>{
       </div>
      </div>
      <div class="exp-day">
-      <div class="exp-date">Weekly report: ${label}</div>
+      <div class="exp-date">${weekly?'Weekly':'Monthly'} report: ${label}</div>
       <div class="exp-meta">${wrows.length} student${wrows.length>1?'s':''} · ${totalEnt} entr${totalEnt===1?'y':'ies'} · ${fmt(totalMin)} in total</div>
      </div>
     </div>
@@ -3314,7 +3401,7 @@ $('#exportWeeklyImg').onclick=async()=>{
        `<tr><td><b>${esc(r.name)}</b><br><span style="color:#5f7280;font-size:.85em">${esc(r.sid)}</span></td><td><b>${r.days}</b></td><td><b>${r.entries}</b></td><td><span class="exp-total">${fmt(r.minutes)}</span></td><td>${esc(r.activities||'-')}</td></tr>`).join('')}</tbody>
      </table>
     </div></div>
-    <div class="exp-foot"><span>Weekly attendance report · ${label} (Saturday–Friday)</span><span>${W} × ${H} (3:2)</span></div>`;
+    <div class="exp-foot"><span>${weekly?'Weekly attendance report · '+label+' (Saturday–Friday)':'Monthly attendance report · '+label}</span><span>${W} × ${H} (3:2)</span></div>`;
   host.appendChild(page);
   // Fit ALL rows into this single 3:2 image: shrink the table content until it fits.
   const inner=page.querySelector('.exp-scale');
@@ -3341,7 +3428,7 @@ $('#exportWeeklyImg').onclick=async()=>{
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
   a.href=url;
-  a.download='COOPLab_Weekly_Report_'+label.replace(/ to /g,'_')+'_'+(W*used)+'x'+(H*used)+'.png';
+  a.download='COOPLab_'+(weekly?'Weekly':'Monthly')+'_Report_'+fileKey+'_'+(W*used)+'x'+(H*used)+'.png';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -3354,7 +3441,9 @@ $('#exportWeeklyImg').onclick=async()=>{
   btn.disabled=false;
   btn.textContent=oldText;
  }
-};
+}
+$('#exportWeeklyImg').onclick=()=>exportReportImage('weekly');
+$('#exportMonthlyImg').onclick=()=>exportReportImage('monthly');
 
 function download(name,lines){
 
@@ -4227,6 +4316,160 @@ $('#fwSave').onclick=async()=>{
  render=function(){prev();renderFieldWork();};
 })();
 loadFieldWork().then(renderFieldWork);
+
+/* ===== SODIC-CU Visits (home tab) ===== */
+const VS_LS='sodic_visits_v1';
+let vsRows=[];
+const vsSelected=new Set();
+let vsPickN=-1;
+
+$('#vsDate').value=todayStr();
+
+function vsMsg(t,k){
+ const m=$('#vsMsg');
+ m.textContent=t;
+ m.style.color=k==='ok'?'var(--green)':k==='bad'?'var(--bad)':'var(--mute)';
+}
+
+function vsLocal(){
+ try{return (JSON.parse(localStorage.getItem(VS_LS))||[]).map(r=>({...r,local:true}));}
+ catch(e){return [];}
+}
+
+const vsNames=ids=>String(ids||'').split(',').map(x=>x.trim()).filter(Boolean).map(nm).join(', ')||'-';
+
+async function loadVisits(){
+ let cloud=[];
+ if(CLOUD&&sb){
+  try{
+   const {data,error}=await sb.from('sodic_visits')
+    .select('id,visit_date,institute,student_count,coordinators')
+    .order('visit_date',{ascending:false})
+    .limit(300);
+   if(error)throw error;
+   cloud=data.map(e=>({id:e.id,date:e.visit_date,institute:e.institute||'',count:Number(e.student_count)||0,coords:e.coordinators||''}));
+  }catch(e){console.warn('Could not load sodic_visits table',e);}
+ }
+ vsRows=cloud.concat(vsLocal());
+}
+
+function renderVsPick(){
+ const box=$('#vsPick');
+ if(!box)return;
+ const q=($('#vsFind').value||'').trim().toLowerCase();
+ const list=Object.entries(STUDENTS)
+  .filter(([id,n])=>!q||id.includes(q)||String(n).toLowerCase().includes(q))
+  .sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+ box.innerHTML=list.length
+  ?list.map(([id,n])=>`<label class="${vsSelected.has(id)?'on':''}"><input type="checkbox" value="${esc(id)}" ${vsSelected.has(id)?'checked':''}><span>${esc(n)}<small>${esc(id)}</small></span></label>`).join('')
+  :'<div class="empty-note" style="padding:14px">No matching student.</div>';
+ renderVsSel();
+}
+
+function renderVsSel(){
+ const el=$('#vsSel');
+ const ids=[...vsSelected];
+ el.innerHTML=ids.length
+  ?'<b>'+ids.length+' coordinator'+(ids.length>1?'s':'')+':</b> '+ids.map(i=>esc(nm(i))).join(', ')
+  :'No coordinator selected.';
+}
+
+$('#vsPick').addEventListener('change',e=>{
+ const c=e.target;
+ if(!c||c.type!=='checkbox')return;
+ if(c.checked)vsSelected.add(c.value);else vsSelected.delete(c.value);
+ c.closest('label').classList.toggle('on',c.checked);
+ renderVsSel();
+});
+$('#vsFind').oninput=renderVsPick;
+
+function renderVisits(){
+ const el=document.getElementById('vsList');
+ if(el){
+  const list=vsRows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);
+  el.innerHTML=list.length
+   ?list.map(r=>`<div class="activity-row"><span class="activity-dot"></span><div>
+     <b>${esc(r.institute)}</b>
+     <small>${esc(r.date)} · ${r.count} student${r.count===1?'':'s'}${r.local?' · saved on this device only':''}</small>
+     <small>Coordinators: ${esc(vsNames(r.coords))}</small>
+    </div></div>`).join('')
+   :'<div class="empty-note">No visits recorded yet.</div>';
+ }
+ renderVisitReport();
+}
+
+function renderVisitReport(){
+ const tb=document.getElementById('vsReportTb');
+ if(!tb)return;
+ const list=vsRows.filter(r=>String(r.date).startsWith(ym))
+  .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const total=list.reduce((t,r)=>t+r.count,0);
+ document.getElementById('vsReportSub').textContent=
+  $('#mlabel').textContent+': '+list.length+' visit'+(list.length===1?'':'s')+
+  (list.length?', '+total+' student'+(total===1?'':'s')+' in total.':'.');
+ document.getElementById('vsReportEmpty').hidden=list.length>0;
+ tb.innerHTML=list.map(r=>`<tr>
+  <td data-l="Date">${esc(r.date)}</td>
+  <td data-l="Institute"><b>${esc(r.institute)}</b>${r.local?'<div class="small">device only</div>':''}</td>
+  <td data-l="Students"><span class="dur">${r.count}</span></td>
+  <td data-l="Coordinators" class="small">${esc(vsNames(r.coords))}</td>
+ </tr>`).join('');
+}
+
+$('#vsSave').onclick=async()=>{
+ const institute=$('#vsInst').value.trim();
+ const date=$('#vsDate').value;
+ const count=parseInt($('#vsCount').value,10);
+ const ids=[...vsSelected];
+ if(!institute)return vsMsg('Please enter the institute name.','bad');
+ if(!date)return vsMsg('Please choose the visit date.','bad');
+ if(!count||count<1)return vsMsg('Enter how many students visited (1 or more).','bad');
+ if(!ids.length)return vsMsg('Tick at least one lab student as coordinator.','bad');
+
+ const btn=$('#vsSave');
+ btn.disabled=true;
+ vsMsg('Saving...');
+ let savedLocal=false;
+ const coords=ids.join(',');
+ try{
+  if(CLOUD&&sb){
+   const {error}=await sb.from('sodic_visits').insert([{visit_date:date,institute,student_count:count,coordinators:coords}]);
+   if(error)throw error;
+  }else{
+   throw new Error('offline');
+  }
+ }catch(e){
+  console.warn('Visit saved locally',e);
+  try{
+   const cur=JSON.parse(localStorage.getItem(VS_LS)||'[]');
+   cur.push({id:Date.now(),date,institute,count,coords});
+   localStorage.setItem(VS_LS,JSON.stringify(cur));
+   savedLocal=true;
+  }catch(err){
+   btn.disabled=false;
+   return vsMsg('Could not save. Check the database connection (sodic_visits table) and try again.','bad');
+  }
+ }
+ await loadVisits();
+ renderVisits();
+ vsMsg(
+  savedLocal
+   ?'Saved on this device only: the shared sodic_visits table is not available yet. Ask the admin to set it up.'
+   :'Visit saved: '+institute+', '+count+' student'+(count>1?'s':'')+', coordinated by '+ids.map(nm).join(', ')+'.',
+  savedLocal?'bad':'ok'
+ );
+ $('#vsInst').value='';$('#vsCount').value='';$('#vsFind').value='';
+ vsSelected.clear();
+ renderVsPick();
+ btn.disabled=false;
+};
+
+(function(){
+ const prev=render;
+ render=function(){prev();renderVisits();const n=Object.keys(STUDENTS).length;if(n!==vsPickN){vsPickN=n;renderVsPick();}};
+})();
+renderVsPick();
+loadVisits().then(renderVisits);
 
 /* ---------- start ---------- */
 
