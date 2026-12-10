@@ -454,13 +454,52 @@ body.is-admin .edit-col{display:table-cell}
 #fwSave:hover{background:var(--teal-d)}
 .fw-recent{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 @media(min-width:760px){.fw-form{max-width:560px}}
-.rs-list{display:grid;gap:8px;margin-bottom:18px}
-.rs-item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 14px}
-.rs-item summary{cursor:pointer;padding:13px 0;font-weight:600;overflow-wrap:anywhere}
-.rs-item dl{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;margin:0 0 12px;font-size:13.5px}
+.rs-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.rs-stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-width:0}
+.rs-stat span{display:block;color:var(--mute);font-size:12px;font-weight:600}
+.rs-stat strong{display:block;margin-top:4px;font-size:25px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.rs-toolbar{margin-bottom:20px;padding:15px}
+.rs-search-label{display:block;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
+#rsSearch{width:100%;box-sizing:border-box}
+.rs-filter-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
+.rs-filter-row label{font-size:13px;color:var(--mute);font-weight:600}
+.rs-filter-row select{width:auto;min-width:135px;flex:1}
+.rs-result-count{font-size:12.5px;color:var(--mute);margin:9px 0 0}
+.rs-type-section{margin:22px 0 28px}
+.rs-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 11px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.rs-section-heading h3{font:700 19px 'Source Serif 4',serif;color:var(--navy);margin:0}
+.rs-section-heading p{margin:3px 0 0;color:var(--mute);font-size:12.5px}
+.rs-count-pill{flex:none;border:1px solid var(--line);background:var(--tint);color:var(--navy);border-radius:20px;padding:5px 10px;font-size:11.5px;font-weight:700}
+.rs-session-list{display:grid;gap:10px}
+.rs-session{border:1px solid var(--line);border-radius:11px;background:var(--card);overflow:hidden}
+.rs-session>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;padding:13px 15px;font-weight:700;color:var(--navy)}
+.rs-session>summary::-webkit-details-marker{display:none}
+.rs-session>summary:after{content:'+';font-size:20px;font-weight:400;color:var(--mute);line-height:1}
+.rs-session[open]>summary:after{content:'−'}
+.rs-session>summary:hover{background:var(--tint)}
+.rs-session-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.rs-session-name{font-size:14px}
+.rs-session-count{font-size:11px;color:var(--mute);font-weight:600;background:var(--tint);padding:4px 8px;border-radius:20px}
+.rs-session-summary{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.rs-mini-status{font-size:10px;border-radius:20px;padding:3px 7px;background:var(--tint);color:var(--mute);white-space:nowrap}
+.rs-session-content{padding:0 11px 11px;display:grid;gap:8px}
+.rs-item{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:0 12px;min-width:0}
+.rs-item summary{cursor:pointer;padding:12px 0;font-weight:600;overflow-wrap:anywhere;list-style:none;display:flex;align-items:flex-start;gap:9px}
+.rs-item summary::-webkit-details-marker{display:none}
+.rs-item summary:before{content:'›';color:var(--mute);font-size:19px;line-height:1;flex:none;transition:transform .15s}
+.rs-item[open] summary:before{transform:rotate(90deg)}
+.rs-paper-title{flex:1;min-width:0;line-height:1.45}
+.rs-paper-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-2px 0 10px 19px;color:var(--mute);font-size:12px}
+.rs-item dl{display:grid;grid-template-columns:105px minmax(0,1fr);gap:7px 10px;margin:0 0 12px 19px;font-size:13px}
 .rs-item dt{color:var(--mute)}.rs-item dd{margin:0;overflow-wrap:anywhere}
-.rs-actions{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+.rs-status{display:inline-flex;align-items:center;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--tint);color:var(--ink)}
+.rs-status.proposal{background:#eef1f4;color:#596574}.rs-status.data-collection{background:#e7f1fb;color:#245b91}.rs-status.data-analysis{background:#fff3dc;color:#8b5b0b}.rs-status.writing{background:#f1eafb;color:#67449a}.rs-status.submitted{background:#e2f3ef;color:#176b60}.rs-status.completed{background:#e5f3e8;color:#287044}
+.rs-progress{height:4px;background:var(--tint);border-radius:5px;overflow:hidden;margin:0 0 12px 19px}
+.rs-progress span{display:block;height:100%;border-radius:5px;background:var(--teal)}
+.rs-actions{display:flex;gap:8px;margin:8px 0 12px 19px;flex-wrap:wrap}
+.rs-empty{border:1px dashed var(--line);border-radius:9px;padding:16px;color:var(--mute);font-size:13px;background:var(--card)}
 #rsAuth,#vsAuth{margin-bottom:12px}#rsForm[hidden]{display:none}
+@media(max-width:520px){.rs-overview{gap:7px}.rs-stat{padding:11px 9px}.rs-stat span{font-size:11px}.rs-stat strong{font-size:22px}.rs-session>summary{align-items:flex-start;padding:12px}.rs-session-summary{display:none}.rs-item dl{grid-template-columns:86px minmax(0,1fr);margin-left:17px}.rs-paper-meta,.rs-progress,.rs-actions{margin-left:17px}}
 </style>
 </head>
 
@@ -635,8 +674,22 @@ body.is-admin .edit-col{display:table-cell}
 </section>
 
 <section class="view-panel" id="researchView" aria-label="Research">
- <div class="view-heading"><h2>Research</h2><p>Term papers and thesis papers. Select a title to see the student and progress.</p></div>
- 
+ <div class="view-heading"><h2>Research</h2><p>Browse term papers and thesis papers by academic session. Select a paper to view its details and progress.</p></div>
+ <div class="rs-overview" aria-label="Research overview">
+  <div class="rs-stat"><span>Total papers</span><strong id="rsTotal">0</strong></div>
+  <div class="rs-stat"><span>Term papers</span><strong id="rsTermTotal">0</strong></div>
+  <div class="rs-stat"><span>Thesis papers</span><strong id="rsThesisTotal">0</strong></div>
+ </div>
+ <div class="rs-toolbar card">
+  <label class="rs-search-label" for="rsSearch">Search research papers</label>
+  <input id="rsSearch" type="search" placeholder="Search by title, student name or ID…" autocomplete="off">
+  <div class="rs-filter-row">
+   <label for="rsTypeFilter">Paper type</label>
+   <select id="rsTypeFilter"><option value="all">All papers</option><option value="term">Term papers</option><option value="thesis">Thesis papers</option></select>
+   <button type="button" class="btn2" id="rsReset">Clear filters</button>
+  </div>
+  <p id="rsResultCount" class="rs-result-count" aria-live="polite">Loading papers…</p>
+ </div>
  <form class="card fw-form" id="rsForm" onsubmit="return false">
   <h3 id="rsFormTitle">Add a paper</h3>
   <label for="rsType">Paper type</label><select id="rsType"><option value="term">Term paper</option><option value="thesis">Thesis paper</option></select>
@@ -648,8 +701,14 @@ body.is-admin .edit-col{display:table-cell}
   <div class="rs-actions"><button type="button" class="btn2" id="rsSave">Save paper</button><button type="button" class="btn2" id="rsCancel">Clear form</button></div>
   <div id="rsMsg" role="status" aria-live="polite"></div>
  </form>
- <h3 class="researcher-group-title">Term papers</h3><div id="rsTerm" class="rs-list"></div>
- <h3 class="researcher-group-title">Thesis papers</h3><div id="rsThesis" class="rs-list"></div>
+ <section class="rs-type-section" aria-labelledby="rsTermHeading">
+  <div class="rs-section-heading"><div><h3 id="rsTermHeading">Term papers</h3><p>Course-based research projects</p></div><span id="rsTermHeadingCount" class="rs-count-pill">0 papers</span></div>
+  <div id="rsTerm" class="rs-session-list"></div>
+ </section>
+ <section class="rs-type-section" aria-labelledby="rsThesisHeading">
+  <div class="rs-section-heading"><div><h3 id="rsThesisHeading">Thesis papers</h3><p>Undergraduate and postgraduate thesis research</p></div><span id="rsThesisHeadingCount" class="rs-count-pill">0 papers</span></div>
+  <div id="rsThesis" class="rs-session-list"></div>
+ </section>
 </section>
 
 <figure class="hero" id="hero">
@@ -4481,15 +4540,53 @@ loadVisits().then(renderVisits);
 const RS_LS='sodic_research_v1';
 function rsMsg(t){$('#rsMsg').textContent=t;}
 function rsClear(){rsEditing=null;['rsTitle','rsSid','rsName','rsSession'].forEach(i=>$('#'+i).value='');$('#rsStatus').selectedIndex=0;$('#rsFormTitle').textContent='Add a paper';}
+function rsSlug(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function rsSessionYear(s){const m=String(s||'').match(/\d{4}/);return m?Number(m[0]):9999;}
+function rsStatusClass(s){return rsSlug(s);}
+function rsProgressValue(s){return ({'Proposal':10,'Data collection':35,'Data analysis':60,'Writing':80,'Submitted':95,'Completed':100})[s]||0;}
+function rsStatusCounts(rows){const order=['Proposal','Data collection','Data analysis','Writing','Submitted','Completed'];return order.map(status=>({status,count:rows.filter(r=>r.status===status).length})).filter(x=>x.count);}
+function rsPaperCard(r,open){
+ const id=esc(String(r.id)),status=esc(r.status||'Not specified'),pc=rsProgressValue(r.status);
+ return `<details class="rs-item" data-id="${id}" ${open?'open':''}>
+  <summary><span class="rs-paper-title">${esc(r.title||'Untitled paper')}</span><span class="rs-status ${rsStatusClass(r.status)}">${status}</span></summary>
+  <div class="rs-paper-meta"><span>${esc(r.student_name||'Student not specified')}</span><span>•</span><span>ID: ${esc(r.student_id||'—')}</span></div>
+  <dl><dt>Research title</dt><dd>${esc(r.title||'—')}</dd><dt>Student name</dt><dd>${esc(r.student_name||'—')}</dd><dt>Student ID</dt><dd>${esc(r.student_id||'—')}</dd><dt>Academic session</dt><dd>${esc(r.session||'Not specified')}</dd><dt>Progress status</dt><dd><span class="rs-status ${rsStatusClass(r.status)}">${status}</span></dd></dl>
+  <div class="rs-progress" role="progressbar" aria-label="Research progress stage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><span style="width:${pc}%"></span></div>
+  ${IS_ADMIN?`<div class="rs-actions"><button type="button" class="btn2" data-rs-edit="${id}">Edit</button><button type="button" class="btn2" data-rs-del="${id}">Delete</button></div>`:''}
+ </details>`;
+}
 function renderResearch(){
+ const query=(document.getElementById('rsSearch')?.value||'').trim().toLowerCase();
+ const typeFilter=document.getElementById('rsTypeFilter')?.value||'all';
+ const termAll=rsRows.filter(r=>r.type==='term'),thesisAll=rsRows.filter(r=>r.type==='thesis');
+ const totalEl=id=>document.getElementById(id);
+ if(totalEl('rsTotal'))totalEl('rsTotal').textContent=rsRows.length;
+ if(totalEl('rsTermTotal'))totalEl('rsTermTotal').textContent=termAll.length;
+ if(totalEl('rsThesisTotal'))totalEl('rsThesisTotal').textContent=thesisAll.length;
+ if(totalEl('rsTermHeadingCount'))totalEl('rsTermHeadingCount').textContent=`${termAll.length} ${termAll.length===1?'paper':'papers'}`;
+ if(totalEl('rsThesisHeadingCount'))totalEl('rsThesisHeadingCount').textContent=`${thesisAll.length} ${thesisAll.length===1?'paper':'papers'}`;
+ let visibleCount=0;
  [['term','rsTerm','term papers'],['thesis','rsThesis','thesis papers']].forEach(([type,id,label])=>{
-  const open=new Set([...document.querySelectorAll('#'+id+' details[open]')].map(d=>d.dataset.id));
-  const list=rsRows.filter(r=>r.type===type);
-  $('#'+id).innerHTML=list.length?list.map(r=>`<details class="rs-item" data-id="${esc(String(r.id))}" ${open.has(String(r.id))?'open':''}><summary>${esc(r.title)}</summary>
-   <dl><dt>Title</dt><dd>${esc(r.title)}</dd><dt>Student name</dt><dd>${esc(r.student_name)}</dd><dt>Student ID</dt><dd>${esc(r.student_id)}</dd><dt>Session</dt><dd>${esc(r.session)}</dd><dt>Progress</dt><dd><span class="project-tag">${esc(r.status)}</span></dd></dl>
-   ${IS_ADMIN?`<div class="rs-actions"><button type="button" class="btn2" data-rs-edit="${esc(String(r.id))}">Edit</button><button type="button" class="btn2" data-rs-del="${esc(String(r.id))}">Delete</button></div>`:''}</details>`).join('')
-   :`<div class="empty-note">No ${label} added yet.</div>`;
+  const host=document.getElementById(id);if(!host)return;
+  const previousOpen=new Set([...host.querySelectorAll('details.rs-session[open]')].map(d=>d.dataset.session));
+  const previousPapers=new Set([...host.querySelectorAll('details.rs-item[open]')].map(d=>d.dataset.id));
+  const list=rsRows.filter(r=>r.type===type && (typeFilter==='all'||typeFilter===type) && (!query||[r.title,r.student_name,r.student_id,r.session].some(v=>String(v||'').toLowerCase().includes(query))));
+  visibleCount+=list.length;
+  const groups=new Map();
+  list.forEach(r=>{const session=String(r.session||'Session not specified').trim();if(!groups.has(session))groups.set(session,[]);groups.get(session).push(r);});
+  const sessions=[...groups.keys()].sort((a,b)=>rsSessionYear(a)-rsSessionYear(b)||a.localeCompare(b,undefined,{numeric:true}));
+  if(!list.length){host.innerHTML=`<div class="rs-empty">${query||typeFilter!=='all'?'No matching '+label+' found.':'No '+label+' added yet.'}</div>`;return;}
+  host.innerHTML=sessions.map(session=>{
+   const rows=groups.get(session),counts=rsStatusCounts(rows);
+   const summary=counts.map(x=>`<span class="rs-mini-status">${esc(x.status)}: ${x.count}</span>`).join('');
+   const shouldOpen=query?true:(previousOpen.has(session)||(!previousOpen.size&&sessions[sessions.length-1]===session));
+   return `<details class="rs-session" data-session="${esc(session)}" ${shouldOpen?'open':''}>
+    <summary><span class="rs-session-meta"><span class="rs-session-name">Session ${esc(session)}</span><span class="rs-session-count">${rows.length} ${rows.length===1?'paper':'papers'}</span></span><span class="rs-session-summary">${summary}</span></summary>
+    <div class="rs-session-content">${rows.map(r=>rsPaperCard(r,previousPapers.has(String(r.id))||!!query)).join('')}</div>
+   </details>`;
+  }).join('');
  });
+ const count=totalEl('rsResultCount');if(count)count.textContent=`Showing ${visibleCount} of ${rsRows.length} research ${rsRows.length===1?'paper':'papers'}`;
  const m=$('#dashProjects');if(m)m.textContent=rsRows.length;
 }
 async function loadResearch(){
@@ -4552,6 +4649,9 @@ document.addEventListener('click',async e=>{
   await loadVisits();renderVisits();
  }
 });
+$('#rsSearch').addEventListener('input',renderResearch);
+$('#rsTypeFilter').addEventListener('change',renderResearch);
+$('#rsReset').addEventListener('click',()=>{$('#rsSearch').value='';$('#rsTypeFilter').value='all';renderResearch();});
 loadResearch();
 setInterval(loadResearch,60000);
 
