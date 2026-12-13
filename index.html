@@ -819,6 +819,7 @@ Select one or more activities completed during this lab session.
 <h2>Who is in the lab now</h2>
 
 <p class="sub" id="liveSub"></p>
+<p class="sub" id="liveStaffSub" style="font-weight:600;color:var(--navy)"></p>
 
 <div class="champ g" id="cLong" hidden></div>
 <div class="champ s" id="cShort" hidden></div>
@@ -877,6 +878,16 @@ No working summaries submitted yet today.
 </div>
 
 </div>
+
+<h3 style="margin-top:18px">Today's entries by staff</h3>
+<p class="sub" style="margin-bottom:8px">Staff time in the lab and activities for today.</p>
+<div class="sc">
+<table>
+<thead><tr><th>Staff</th><th>Entries today</th><th>Status</th><th>In and out times</th><th>Total today</th><th>Working Summary</th></tr></thead>
+<tbody id="liveStaffTb"></tbody>
+</table>
+</div>
+<div class="empty" id="liveStaffEmpty" hidden>No staff entries yet today.</div>
 </section>
 
 <!-- 3. HIDDEN/COLLAPSIBLE: Single-day in and out times -->
@@ -4798,8 +4809,23 @@ const saHours=r=>r.time_out?fmt(diff(r.time_in,r.time_out)):'-';
 const saMonthRows=()=>saRows.filter(r=>r.date.startsWith($('#saMonth').value)).sort((a,b)=>b.date.localeCompare(a.date)||a.time_in.localeCompare(b.time_in));
 const saNote=r=>r.working_summary?`<div class="small" style="white-space:pre-wrap">${esc(r.working_summary)}</div>`:'';
 const saLine=(left,right)=>`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0"><span>${left}</span><span>${right}</span></div>`;
+function renderLiveStaff(today){
+ const groups=new Map();
+ today.forEach(r=>{if(!groups.has(r.staff_id))groups.set(r.staff_id,[]);groups.get(r.staff_id).push(r);});
+ const inNow=[...groups.values()].filter(a=>a.some(r=>!r.time_out)).length;
+ $('#liveStaffSub').textContent=`Staff in the lab now: ${inNow}. Staff checked in today: ${groups.size}.`;
+ $('#liveStaffEmpty').hidden=groups.size>0;
+ $('#liveStaffTb').innerHTML=[...groups].map(([id,a])=>{
+  const open=a.some(r=>!r.time_out);
+  const total=a.reduce((n,r)=>n+(r.time_out?diff(r.time_in,r.time_out):elapsed({date:r.date,tin:r.time_in})),0);
+  const times=a.map(r=>`In ${t12(r.time_in)}, Out ${saOutText(r)}`).join('<br>');
+  const notes=a.map(r=>r.working_summary).filter(Boolean).join('\n');
+  return `<tr><td data-l="Staff"><b>${esc(saName(id))}</b></td><td data-l="Entries today">${a.length}</td><td data-l="Status"><span class="pill ${open?'live':'left'}">${open?'In lab':'Left'}</span></td><td data-l="In and out times">${times}</td><td data-l="Total today">${fmt(total)}</td><td data-l="Working Summary" style="white-space:pre-wrap">${esc(notes)||'-'}</td></tr>`;
+ }).join('');
+}
 function renderStaffAttendance(){
  const today=saRows.filter(r=>r.date===todayStr()).sort((a,b)=>a.time_in.localeCompare(b.time_in));
+ renderLiveStaff(today);
  $('#saToday').innerHTML=today.length?today.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b>${saNote(r)}`,`In ${t12(r.time_in)}, Out ${saOutText(r)}`)).join(''):'<p class="small">No staff check-ins today.</p>';
  if(!IS_ADMIN)return;
  const list=saMonthRows();
@@ -4903,7 +4929,7 @@ $('#saExport').onclick=()=>{
  const list=saMonthRows();if(!list.length)return alert('No records for this month.');
  download('COOPLab_Staff_Attendance_'+$('#saMonth').value+'.csv',[['Staff ID','Name','Date','Check In','Check Out','Total','Working Summary'],...list.map(r=>[r.staff_id,saName(r.staff_id),r.date,r.time_in,r.time_out||'',saHours(r),r.working_summary||''])]);
 };
-loadStaffAttendance();
+loadStaffAttendance().then(loadStaff).then(renderStaffAttendance);
 setInterval(loadStaffAttendance,60000);
 
 /* ---------- start ---------- */
