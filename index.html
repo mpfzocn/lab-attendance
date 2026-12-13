@@ -263,8 +263,8 @@ h1{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:clamp(19px,3vw,24p
 .nav-tab{border:0;background:transparent;color:#667783;min-width:0;min-height:49px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 10px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:4px 1px}
 .nav-tab .nav-icon{font-size:19px;line-height:1.1}
 .nav-tab.active{color:var(--teal-d);background:#e8f5f3;font-weight:700}
-body[data-view="home"] main>:not(#mobileDashboard),body[data-view="attendance"] main>:not(#attendanceCard),body[data-view="researchers"] main>:not(#researcherView),body[data-view="research"] main>:not(#researchView),body[data-view="more"] main>:not(.view-more){display:none!important}
-body[data-view="home"] #mobileDashboard,body[data-view="attendance"] #attendanceCard,body[data-view="researchers"] #researcherView,body[data-view="research"] #researchView,body[data-view="more"] .view-more{display:block}
+body[data-view="home"] main>:not(#mobileDashboard),body[data-view="attendance"] main>:not(#attendanceCard),body[data-view="researchers"] main>:not(#researcherView),body[data-view="research"] main>:not(#researchView),body[data-view="more"] main>:not(.view-more),body[data-view="staff"] main>:not(#staffView){display:none!important}
+body[data-view="home"] #mobileDashboard,body[data-view="attendance"] #attendanceCard,body[data-view="researchers"] #researcherView,body[data-view="research"] #researchView,body[data-view="more"] .view-more,body[data-view="staff"] #staffView{display:block}
 body[data-view="home"] #mobileDashboard{display:grid}
 #attendanceCard{scroll-margin-top:10px}
 #attendanceCard .tp{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -568,6 +568,7 @@ body.is-admin .edit-col{display:table-cell}
    <button class="quick-link" type="button" data-go="attendance"><span>✓</span>Attendance</button>
    <button class="quick-link" type="button" data-go="researchers"><span>♙</span>Researchers</button>
    <button class="quick-link" type="button" data-go="research"><span>▤</span>Research</button>
+   <button class="quick-link" type="button" data-go="staff"><span>☺</span>Staff</button>
    <button class="quick-link" type="button" data-go="more"><span>▦</span>Reports & notices</button>
    <button class="quick-link" type="button" id="adminAccessBtn"><span>⚙</span>Admin tools</button>
   </div>
@@ -671,6 +672,11 @@ body.is-admin .edit-col{display:table-cell}
  </div>
  <h3 class="researcher-group-title">Student Researchers</h3>
  <div class="student-researcher-grid" id="mobileResearchers"></div>
+</section>
+
+<section class="view-panel" id="staffView" aria-label="Staff">
+ <div class="view-heading"><h2>Administrative Staff</h2><p>Office, accounts and support staff of the lab.</p></div>
+ <div class="student-researcher-grid" id="staffList"></div>
 </section>
 
 <section class="view-panel" id="researchView" aria-label="Research">
@@ -1186,6 +1192,25 @@ Save Student
  <div class="sc" style="margin-top:12px">
   <table><thead><tr><th>Photo</th><th>Student ID</th><th>Name</th><th>Session</th><th>Projects</th><th>Actions</th></tr></thead><tbody id="researcherEditorRows"></tbody></table>
  </div>
+</div>
+
+<div class="profile-admin" id="staffEditor" style="margin-bottom:20px;border-top:1px solid var(--line);padding-top:14px">
+ <h3>Manage Administrative Staff</h3>
+ <p class="sub">Add or edit staff profiles. These are kept separate from student profiles.</p>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+  <div><label for="stId">Staff ID</label><input id="stId" maxlength="30"></div>
+  <div><label for="stName">Full name</label><input id="stName" maxlength="100"></div>
+  <div><label for="stRole">Designation</label><input id="stRole" maxlength="80" placeholder="e.g. Accountant"></div>
+  <div><label for="stPhone">Phone number</label><input id="stPhone" type="tel" maxlength="25" placeholder="+8801XXXXXXXXX"></div>
+ </div>
+ <label for="stPhoto">Picture (JPG, PNG or WebP)</label><input id="stPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+ <div id="stPreview" style="margin-top:10px"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+  <button class="btn2" id="stSave" type="button" style="background:var(--teal);color:#fff">Save staff member</button>
+  <button class="btn2" id="stClear" type="button">Clear form</button>
+ </div>
+ <div id="stMsg" role="status" aria-live="polite" style="min-height:22px;margin-top:8px"></div>
+ <div id="stRows"></div>
 </div>
 
 <div class="notice-admin" style="margin-bottom:20px;border-top:1px solid var(--line);padding-top:14px">
@@ -3904,7 +3929,7 @@ $('#clr').onclick=()=>{
 
 /* ===== Mobile dashboard and navigation layer ===== */
 function setMobileView(view){
- const allowed=['home','attendance','researchers','research','more'];
+ const allowed=['home','attendance','researchers','research','more','staff'];
  if(!allowed.includes(view))view='home';
  document.body.dataset.view=view;
  document.querySelectorAll('.nav-tab').forEach(b=>{
@@ -3921,7 +3946,7 @@ function setMobileView(view){
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setMobileView(b.dataset.go)));
 // Classify existing sections as the retained reports/admin workspace; nothing is deleted.
 const mainNode=document.querySelector('main');
-const mainAlwaysIds=new Set(['mobileDashboard','attendanceCard','researcherView','researchView']);
+const mainAlwaysIds=new Set(['mobileDashboard','attendanceCard','researcherView','researchView','staffView']);
 Array.from(mainNode.children).forEach(el=>{if(!mainAlwaysIds.has(el.id))el.classList.add('view-more');});
 // Photos are matched to the student ID in each filename. Keep the image files
 // in the same folder as index.html. JPG and PNG formats are both supported.
@@ -4654,6 +4679,77 @@ $('#rsTypeFilter').addEventListener('change',renderResearch);
 $('#rsReset').addEventListener('click',()=>{$('#rsSearch').value='';$('#rsTypeFilter').value='all';renderResearch();});
 loadResearch();
 setInterval(loadResearch,60000);
+
+/* ---------- administrative staff (separate from students) ---------- */
+const ST_LS='cooplab_staff_v1';
+let stRows=[],stCloud=false,stEditing=null,stPhotoData='';
+const stSay=(t,ok=true)=>{const m=$('#stMsg');m.textContent=t;m.style.color=ok?'var(--green)':'var(--bad)';};
+const stImg=(src,style)=>`<img src="${esc(src)}" alt="" style="${style}">`;
+function renderStaff(){
+ $('#staffList').innerHTML=stRows.length?stRows.map(p=>`<article class="student-researcher-card">${p.photo?`<img class="student-researcher-photo" src="${esc(p.photo)}" alt="${esc(p.name)}">`:'<div class="student-researcher-photo" role="img" aria-label="Photo not provided"></div>'}<div class="student-researcher-body"><h3>${esc(p.name)}</h3><p>${esc(p.designation||'Staff')}</p>${p.phone?`<p><a href="tel:${esc(p.phone.replace(/[^+\d]/g,''))}">${esc(p.phone)}</a></p>`:''}<p class="student-id">Staff ID: ${esc(p.staff_id)}</p></div></article>`).join(''):'<p class="small">No staff profiles added yet.</p>';
+ if(!IS_ADMIN)return;
+ $('#stRows').innerHTML=stRows.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0"><span><b>${esc(p.name)}</b> (${esc(p.staff_id)})</span><span><button class="btn2" type="button" data-st-edit="${esc(p.staff_id)}">Edit</button> <button class="btn2" type="button" data-st-del="${esc(p.staff_id)}">Delete</button></span></div>`).join('');
+}
+async function loadStaff(){
+ try{
+  if(!(CLOUD&&sb))throw new Error('offline');
+  const {data,error}=await sb.from('staff').select('*').order('name');
+  if(error)throw error;stRows=data;stCloud=true;
+ }catch(e){
+  if(!stCloud){try{stRows=JSON.parse(localStorage.getItem(ST_LS))||[];}catch(_){stRows=[];}}
+ }
+ renderStaff();
+}
+async function stWrite(action,id,row){
+ if(stCloud){
+  const t=sb.from('staff');
+  const q=action==='delete'?t.delete().eq('staff_id',id):action==='update'?t.update(row).eq('staff_id',id):t.insert([row]);
+  const {data,error}=await q.select();
+  if(error||!data.length)throw new Error('Not saved to the database. Check staff_setup.sql and your connection.');
+ }else{
+  const list=stRows.filter(p=>p.staff_id!==id);
+  if(action!=='delete')list.push(row);
+  localStorage.setItem(ST_LS,JSON.stringify(list));
+ }
+ await loadStaff();
+}
+function stReset(){
+ stEditing=null;stPhotoData='';
+ ['stId','stName','stRole','stPhone','stPhoto'].forEach(i=>$('#'+i).value='');
+ $('#stId').readOnly=false;$('#stPreview').innerHTML='';
+}
+$('#stPhoto').onchange=async()=>{
+ const f=$('#stPhoto').files[0];if(!f)return;
+ try{stPhotoData=await compressPhoto(f);$('#stPreview').innerHTML=stImg(stPhotoData,'width:90px;height:112px;object-fit:cover;border-radius:5px');}
+ catch(e){stSay(e.message,false);$('#stPhoto').value='';}
+};
+$('#stClear').onclick=()=>{stReset();stSay('');};
+$('#stSave').onclick=async()=>{
+ if(!IS_ADMIN)return;
+ const v=i=>$('#'+i).value.trim();
+ const old=stRows.find(p=>p.staff_id===stEditing);
+ const row={staff_id:v('stId'),name:v('stName'),designation:v('stRole'),phone:v('stPhone'),photo:stPhotoData||(old&&old.photo)||''};
+ if(!row.staff_id||!row.name)return stSay('Enter the staff ID and name.',false);
+ if(stEditing===null&&stRows.some(p=>p.staff_id===row.staff_id))return stSay('This staff ID already exists. Press Edit on that profile.',false);
+ const btn=$('#stSave');btn.disabled=true;
+ try{await stWrite(stEditing===null?'insert':'update',row.staff_id,row);stReset();stSay(stCloud?'Staff profile saved.':'Saved on this device only. Run staff_setup.sql to share it.');}
+ catch(e){stSay(e.message,false);}
+ btn.disabled=false;
+};
+$('#stRows').onclick=async e=>{
+ const b=e.target.closest('button');if(!b||!IS_ADMIN)return;
+ const p=stRows.find(x=>x.staff_id===(b.dataset.stEdit||b.dataset.stDel));if(!p)return;
+ if(b.dataset.stEdit){
+  stReset();stEditing=p.staff_id;
+  $('#stId').value=p.staff_id;$('#stId').readOnly=true;$('#stName').value=p.name;$('#stRole').value=p.designation||'';$('#stPhone').value=p.phone||'';
+  if(p.photo)$('#stPreview').innerHTML=stImg(p.photo,'width:90px;height:112px;object-fit:cover;border-radius:5px');
+  stSay('Editing '+p.name+'.');$('#staffEditor').scrollIntoView({block:'start'});
+ }else if(confirm('Delete '+p.name+'?')){
+  try{await stWrite('delete',p.staff_id);stReset();stSay('Staff profile deleted.');}catch(err){stSay(err.message,false);}
+ }
+};
+loadStaff();
+setInterval(loadStaff,60000);
 
 /* ---------- start ---------- */
 
