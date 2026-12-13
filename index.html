@@ -678,10 +678,15 @@ body.is-admin .edit-col{display:table-cell}
  <div class="view-heading"><h2>Administrative Staff</h2><p>Office, accounts and support staff of the lab.</p></div>
  <div class="card">
   <h2>Staff check in / check out</h2>
-  <p class="sub">Enter your staff ID. Date and time are recorded automatically.</p>
-  <label for="saId">Staff ID</label><input id="saId" autocomplete="off">
+  <p class="sub">Enter your staff ID and tap Check In or Check Out. A blank time uses the current time.</p>
+  <label for="saId" style="margin-top:0">Staff ID</label><input id="saId" autocomplete="off">
   <div id="saWho" style="min-height:24px;margin-top:6px;font-weight:600"></div>
-  <div class="two" style="margin-top:8px"><button class="go in" id="saIn" type="button">Check In</button><button class="go out" id="saOut" type="button">Check Out</button></div>
+  <label for="saDate">Date</label><input id="saDate" type="date">
+  <label for="saTin">In time (optional)</label><input id="saTin" type="time">
+  <label for="saTout">Out time (optional)</label><input id="saTout" type="time">
+  <label for="saSum">Working Summary</label><textarea id="saSum" rows="5" maxlength="1500" placeholder="Write the activities you did today"></textarea>
+  <div class="hint">Required when you check out.</div>
+  <div class="two"><button class="go in" id="saIn" type="button">Check In</button><button class="go out" id="saOut" type="button">Check Out</button></div>
   <div id="saMsg" role="status" aria-live="polite" style="min-height:22px;margin-top:8px"></div>
   <h3 style="margin-top:10px">Today</h3>
   <div id="saToday"></div>
@@ -1225,6 +1230,17 @@ Save Student
 
 <div id="staffReport" style="margin-bottom:20px;border-top:1px solid var(--line);padding-top:14px">
  <h3>Staff Attendance Report</h3>
+ <p class="sub">Add a missing record, or press Edit on a record below to change it.</p>
+ <label for="saEdId" style="margin-top:0">Staff member</label><select id="saEdId"></select>
+ <label for="saEdDate">Date</label><input id="saEdDate" type="date">
+ <label for="saEdIn">In time</label><input id="saEdIn" type="time">
+ <label for="saEdOut">Out time (optional)</label><input id="saEdOut" type="time">
+ <label for="saEdSum">Working Summary</label><textarea id="saEdSum" rows="4" maxlength="1500"></textarea>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+  <button class="btn2" id="saEdSave" type="button" style="background:var(--teal);color:#fff">Save record</button>
+  <button class="btn2" id="saEdClear" type="button">Clear form</button>
+ </div>
+ <div id="saEdMsg" role="status" aria-live="polite" style="min-height:22px"></div>
  <label for="saMonth">Month</label><input id="saMonth" type="month">
  <div id="saRows" style="margin-top:10px"></div>
  <button class="btn2" id="saExport" type="button" style="margin-top:10px">Export staff attendance CSV</button>
@@ -4705,6 +4721,9 @@ const stImg=(src,style)=>`<img src="${esc(src)}" alt="" style="${style}">`;
 function renderStaff(){
  $('#staffList').innerHTML=stRows.length?stRows.map(p=>`<article class="student-researcher-card">${p.photo?`<img class="student-researcher-photo" src="${esc(p.photo)}" alt="${esc(p.name)}">`:'<div class="student-researcher-photo" role="img" aria-label="Photo not provided"></div>'}<div class="student-researcher-body"><h3>${esc(p.name)}</h3><p>${esc(p.designation||'Staff')}</p>${p.phone?`<p><a href="tel:${esc(p.phone.replace(/[^+\d]/g,''))}">${esc(p.phone)}</a></p>`:''}<p class="student-id">Staff ID: ${esc(p.staff_id)}</p></div></article>`).join(''):'<p class="small">No staff profiles added yet.</p>';
  if(!IS_ADMIN)return;
+ const sel=$('#saEdId'),picked=sel.value;
+ sel.innerHTML='<option value="">Select staff</option>'+stRows.map(p=>`<option value="${esc(p.staff_id)}">${esc(p.name)} (${esc(p.staff_id)})</option>`).join('');
+ sel.value=picked;
  $('#stRows').innerHTML=stRows.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0"><span><b>${esc(p.name)}</b> (${esc(p.staff_id)})</span><span><button class="btn2" type="button" data-st-edit="${esc(p.staff_id)}">Edit</button> <button class="btn2" type="button" data-st-del="${esc(p.staff_id)}">Delete</button></span></div>`).join('');
 }
 async function loadStaff(){
@@ -4777,13 +4796,14 @@ const saName=id=>(stRows.find(p=>p.staff_id===id)||{}).name||id;
 const saOutText=r=>r.time_out?t12(r.time_out):(r.date===todayStr()?'still in':'not recorded');
 const saHours=r=>r.time_out?fmt(diff(r.time_in,r.time_out)):'-';
 const saMonthRows=()=>saRows.filter(r=>r.date.startsWith($('#saMonth').value)).sort((a,b)=>b.date.localeCompare(a.date)||a.time_in.localeCompare(b.time_in));
+const saNote=r=>r.working_summary?`<div class="small" style="white-space:pre-wrap">${esc(r.working_summary)}</div>`:'';
 const saLine=(left,right)=>`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0"><span>${left}</span><span>${right}</span></div>`;
 function renderStaffAttendance(){
  const today=saRows.filter(r=>r.date===todayStr()).sort((a,b)=>a.time_in.localeCompare(b.time_in));
- $('#saToday').innerHTML=today.length?today.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b>`,`In ${t12(r.time_in)}, Out ${saOutText(r)}`)).join(''):'<p class="small">No staff check-ins today.</p>';
+ $('#saToday').innerHTML=today.length?today.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b>${saNote(r)}`,`In ${t12(r.time_in)}, Out ${saOutText(r)}`)).join(''):'<p class="small">No staff check-ins today.</p>';
  if(!IS_ADMIN)return;
  const list=saMonthRows();
- $('#saRows').innerHTML=list.length?list.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b><br><span class="small">${esc(r.date)}: In ${t12(r.time_in)}, Out ${saOutText(r)}, Total ${saHours(r)}</span>`,`${r.time_out?'':`<button class="btn2" type="button" data-sa-out="${esc(r.id)}">Set out time</button> `}<button class="btn2" type="button" data-sa-del="${esc(r.id)}">Delete</button>`)).join(''):'<p class="small">No records for this month.</p>';
+ $('#saRows').innerHTML=list.length?list.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b><br><span class="small">${esc(r.date)}: In ${t12(r.time_in)}, Out ${saOutText(r)}, Total ${saHours(r)}</span>${saNote(r)}`,`<button class="btn2" type="button" data-sa-edit="${esc(r.id)}">Edit</button> <button class="btn2" type="button" data-sa-del="${esc(r.id)}">Delete</button>`)).join(''):'<p class="small">No records for this month.</p>';
 }
 async function loadStaffAttendance(){
  try{
@@ -4811,23 +4831,33 @@ async function saWrite(action,id,row){
  await loadStaffAttendance();
 }
 async function saMark(kind){
- const id=$('#saId').value.trim();
+ const id=$('#saId').value.trim(),date=$('#saDate').value,tin=$('#saTin').value,tout=$('#saTout').value,sum=$('#saSum').value.trim();
  const buttons=[$('#saIn'),$('#saOut')];
  buttons.forEach(b=>b.disabled=true);
  try{
   await loadStaff();await loadStaffAttendance();
   if(!stRows.some(p=>p.staff_id===id))throw new Error('Staff ID not found. Ask the admin to add it.');
-  const open=saRows.find(r=>r.staff_id===id&&r.date===todayStr()&&!r.time_out);
-  const now=saNow();
+  if(!date||date>todayStr())throw new Error('Choose today or an earlier date.');
+  const open=saRows.find(r=>r.staff_id===id&&r.date===date&&!r.time_out);
+  let time;
   if(kind==='in'){
    if(open)throw new Error('Already checked in at '+t12(open.time_in)+'.');
-   await saWrite('insert',null,{staff_id:id,date:todayStr(),time_in:now,time_out:null});
+   time=tin||saNow();
+   if(tout&&tout<time)throw new Error('Out time cannot be earlier than in time.');
+   if(tout&&!sum)throw new Error('Write your activities in Working Summary.');
+   await saWrite('insert',null,{staff_id:id,date,time_in:time,time_out:tout||null,working_summary:sum});
   }else{
-   if(!open)throw new Error('No open check-in for today.');
-   await saWrite('update',open.id,{time_out:now});
+   if(!open)throw new Error('No open check-in for this date.');
+   time=tout||(date===todayStr()?saNow():'');
+   if(!time)throw new Error('Enter the out time for an earlier date.');
+   if(time<open.time_in)throw new Error('Out time cannot be earlier than in time.');
+   if(!sum)throw new Error('Write your activities in Working Summary.');
+   const before=open.working_summary||'';
+   await saWrite('update',open.id,{time_out:time,working_summary:before&&before!==sum?before+'\n'+sum:sum});
   }
-  saSay(saName(id)+' checked '+kind+' at '+t12(now)+(saCloud?'.':' (saved on this device only).'));
-  $('#saId').value='';$('#saWho').textContent='';
+  saSay(saName(id)+' checked '+kind+' at '+t12(time)+(saCloud?'.':' (saved on this device only).'));
+  ['saId','saTin','saTout','saSum'].forEach(i=>$('#'+i).value='');
+  $('#saDate').value=todayStr();$('#saWho').textContent='';
  }catch(e){saSay(e.message,false);}
  buttons.forEach(b=>b.disabled=false);
 }
@@ -4835,22 +4865,43 @@ $('#saIn').onclick=()=>saMark('in');
 $('#saOut').onclick=()=>saMark('out');
 $('#saId').oninput=()=>{const p=stRows.find(x=>x.staff_id===$('#saId').value.trim());$('#saWho').textContent=p?p.name:'';saSay('');};
 $('#saMonth').value=todayStr().slice(0,7);
+$('#saDate').value=todayStr();
 $('#saMonth').onchange=renderStaffAttendance;
+let saEditing=null;
+const saEdSay=(t,ok=true)=>{const m=$('#saEdMsg');m.textContent=t;m.style.color=ok?'var(--green)':'var(--bad)';};
+function saEdReset(){
+ saEditing=null;
+ ['saEdId','saEdIn','saEdOut','saEdSum'].forEach(i=>$('#'+i).value='');
+ $('#saEdDate').value=todayStr();
+}
+saEdReset();
+$('#saEdClear').onclick=()=>{saEdReset();saEdSay('');};
+$('#saEdSave').onclick=async()=>{
+ if(!IS_ADMIN)return;
+ const row={staff_id:$('#saEdId').value,date:$('#saEdDate').value,time_in:$('#saEdIn').value,time_out:$('#saEdOut').value||null,working_summary:$('#saEdSum').value.trim()};
+ if(!row.staff_id||!row.date||!row.time_in)return saEdSay('Choose the staff member, date and in time.',false);
+ if(row.time_out&&row.time_out<row.time_in)return saEdSay('Out time cannot be earlier than in time.',false);
+ try{
+  await saWrite(saEditing===null?'insert':'update',saEditing,row);
+  $('#saMonth').value=row.date.slice(0,7);renderStaffAttendance();
+  saEdReset();saEdSay('Record saved.');
+ }catch(e){saEdSay(e.message,false);}
+};
 $('#saRows').onclick=async e=>{
  const b=e.target.closest('button');if(!b||!IS_ADMIN)return;
- const r=saRows.find(x=>String(x.id)===(b.dataset.saOut||b.dataset.saDel));if(!r)return;
- try{
-  if(b.dataset.saOut){
-   const t=(prompt('Check-out time (24-hour, e.g. 17:00)')||'').trim();if(!t)return;
-   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)||t<r.time_in)return alert('Enter a time as HH:MM, not earlier than check-in.');
-   await saWrite('update',r.id,{time_out:t});
-  }else if(confirm('Delete this attendance record?'))await saWrite('delete',r.id);
- }catch(err){alert(err.message);}
+ const r=saRows.find(x=>String(x.id)===(b.dataset.saEdit||b.dataset.saDel));if(!r)return;
+ if(b.dataset.saEdit){
+  saEditing=r.id;
+  $('#saEdId').value=r.staff_id;$('#saEdDate').value=r.date;$('#saEdIn').value=r.time_in;$('#saEdOut').value=r.time_out||'';$('#saEdSum').value=r.working_summary||'';
+  saEdSay('Editing the record for '+saName(r.staff_id)+'.');$('#staffReport').scrollIntoView({block:'start'});
+ }else if(confirm('Delete this attendance record?')){
+  try{await saWrite('delete',r.id);saEdReset();saEdSay('Record deleted.');}catch(err){saEdSay(err.message,false);}
+ }
 };
 $('#saExport').onclick=()=>{
  if(!IS_ADMIN)return;
  const list=saMonthRows();if(!list.length)return alert('No records for this month.');
- download('COOPLab_Staff_Attendance_'+$('#saMonth').value+'.csv',[['Staff ID','Name','Date','Check In','Check Out','Total'],...list.map(r=>[r.staff_id,saName(r.staff_id),r.date,r.time_in,r.time_out||'',saHours(r)])]);
+ download('COOPLab_Staff_Attendance_'+$('#saMonth').value+'.csv',[['Staff ID','Name','Date','Check In','Check Out','Total','Working Summary'],...list.map(r=>[r.staff_id,saName(r.staff_id),r.date,r.time_in,r.time_out||'',saHours(r),r.working_summary||''])]);
 };
 loadStaffAttendance();
 setInterval(loadStaffAttendance,60000);
