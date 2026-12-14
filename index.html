@@ -1322,7 +1322,7 @@ const SUPABASE_URL='https://obctddlksvgejgohmmms.supabase.co';
 
 const SUPABASE_KEY='sb_publishable_ttLMNzSc2_Dpt09clK-M-w_g7i_wcCo';
 
-const ADMIN_PIN='14141';
+const ADMIN_PIN='10100';
 let IS_ADMIN=false;
 let vsEditing=null,rsRows=[],rsEditing=null,rsCloud=false;
 
@@ -3859,30 +3859,26 @@ $('#exportProfiles').onclick=()=>{
 // must be enforced by Supabase Auth/RLS or a trusted server-side function.
 // Admin sections (Advanced attendance reports, Admin tools) start collapsed;
 // click the heading to expand or collapse them.
-const ADMIN_LOGINS=['admin','16207119'];
-const AUTH_KEY='cooplab_admin';
+/* Admin access is by PIN only. Nothing is stored, so a refresh signs out. */
 function openLogin(){
-  if($('#loginBack'))return;
+  if(IS_ADMIN||$('#loginBack'))return;
   const d=document.createElement('div');
   d.id='loginBack';d.className='ed-back open';
   d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-label="Admin sign in"><h3>Admin sign in</h3>
-  <label for="liId">Login ID (admin or your authorised ID)</label><input type="text" id="liId" autocomplete="username">
-  <label for="liPin">PIN</label><input type="password" id="liPin" inputmode="numeric" autocomplete="current-password">
+  <label for="liPin">Admin PIN</label><input type="password" id="liPin" inputmode="numeric" autocomplete="new-password">
   <div class="ed-msg" id="liMsg" role="status"></div>
   <div class="ed-actions"><button type="button" class="btn2" id="liCancel">Cancel</button><button type="button" class="btn2 ed-save" id="liGo">Sign in</button></div></div>`;
   document.body.appendChild(d);
   const go=()=>{
-    if(ADMIN_LOGINS.includes($('#liId').value.trim().toLowerCase())&&$('#liPin').value===ADMIN_PIN){
-      sessionStorage.setItem(AUTH_KEY,'1');location.reload();
-    }else{$('#liMsg').textContent='The login ID or PIN is not correct.';$('#liMsg').style.color='var(--bad)';}
+    if($('#liPin').value===ADMIN_PIN){d.remove();enableAdmin();}
+    else{$('#liMsg').textContent='Incorrect PIN.';$('#liMsg').style.color='var(--bad)';$('#liPin').value='';}
   };
   $('#liGo').onclick=go;
   $('#liCancel').onclick=()=>d.remove();
   d.onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')d.remove();};
-  $('#liId').focus();
+  $('#liPin').focus();
 }
-$('#vsLogin').onclick=openLogin;
-if(sessionStorage.getItem(AUTH_KEY)==='1'){
+function enableAdmin(){
     IS_ADMIN=true;
     document.body.classList.add('is-admin');
     $('#admin').hidden = false;
@@ -3902,11 +3898,21 @@ if(sessionStorage.getItem(AUTH_KEY)==='1'){
     }
     const out=document.createElement('button');
     out.type='button';out.className='btn2';out.textContent='Sign out';
-    out.onclick=()=>{sessionStorage.removeItem(AUTH_KEY);location.href=location.pathname;};
+    out.onclick=()=>location.replace(location.pathname);
     $('#admtxt').after(out);
-}else if(new URLSearchParams(location.search).has('admin')){
-  openLogin();
+    setupResearcherEditor();
+    render();
+    renderMobileResearchers();
+    renderResearch();
+    renderStaff();
+    renderStaffAttendance();
+    renderVisits();
+    renderFieldWork();
+    updateMobileDashboard();
 }
+$('#vsLogin').onclick=openLogin;
+sessionStorage.removeItem('cooplab_admin');
+if(new URLSearchParams(location.search).has('admin'))openLogin();
 
 $('#btnSaveStudent').onclick=async()=>{
 
@@ -4218,7 +4224,6 @@ function updateMobileDashboard(){
 const originalRender=render;
 render=function(){originalRender();updateMobileDashboard();};
 renderMobileResearchers();
-if(IS_ADMIN) setupResearcherEditor();
 renderMobileProjects();
 document.getElementById('adminAccessBtn')?.addEventListener('click',()=>{
  if(IS_ADMIN){setMobileView('more');const el=document.getElementById('admin');if(el){el.hidden=false;el.open=true;setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),100);}return;}
