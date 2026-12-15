@@ -512,6 +512,20 @@ body:not(.is-admin) #vsForm,body:not(.is-admin) .sid-col,body.is-admin #vsLogin{
 .vs-photo img{width:100%;height:100%;object-fit:cover;display:block}
 #vsPreview .vs-photo{max-width:240px;margin-top:8px}
 @media(max-width:600px){.vs-row{grid-template-columns:1fr;gap:10px}.vs-photo{order:-1;aspect-ratio:16/10}.vs-info .rs-actions .btn2{flex:1}#vsPreview .vs-photo{max-width:none}}
+/* ===== Student in and out times ===== */
+.si-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.si-filters label{margin-top:0}
+.si-link{border:0;background:none;padding:2px 0;color:var(--teal-d);font:600 14px 'IBM Plex Sans',sans-serif;text-decoration:underline;cursor:pointer;text-align:left}
+#siProfile{margin-top:16px;border:1px solid var(--teal);border-radius:10px;padding:14px}
+.si-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.si-head h3{margin:0}
+.si-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.si-stats div{background:var(--tint);border-radius:8px;padding:9px 12px}
+.si-stats span{display:block;font-size:12px;color:var(--mute)}
+.si-stats b{font-size:20px;color:var(--navy)}
+#siProfile dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:7px 12px;margin:0;font-size:13.5px;overflow-wrap:anywhere}
+#siProfile dt{color:var(--mute)}#siProfile dd{margin:0}
+.si-filters [hidden]{display:none}
 </style>
 </head>
 
@@ -907,50 +921,27 @@ No working summaries submitted yet today.
 <div class="empty" id="liveStaffEmpty" hidden>No staff entries yet today.</div>
 </section>
 
-<!-- 3. HIDDEN/COLLAPSIBLE: Single-day in and out times -->
-<details class="card-toggle">
-
-<summary>Single-day in and out times</summary>
-
+<!-- 3. ADMIN ONLY: Student in and out times -->
+<details class="card-toggle t-admin admin-only" id="siCard" hidden open>
+<summary>Student in and out times</summary>
 <div class="toggle-body">
-
-<div class="lh">
-
-<div>
-<p class="sub" style="margin:0" id="tlSub">
-Pick a day to see every student's in and out time.
-</p>
+<p class="sub">Choose a period. Click a student name or ID to see that student's full lab record.</p>
+<div class="si-filters">
+ <div><label for="siMode">Show</label><select id="siMode"><option value="day">Single date</option><option value="range">Date range</option><option value="month">Month</option><option value="all">All records</option></select></div>
+ <div data-si="day"><label for="siDay">Date</label><input type="date" id="siDay"></div>
+ <div data-si="range"><label for="siFrom">From</label><input type="date" id="siFrom"></div>
+ <div data-si="range"><label for="siTo">To</label><input type="date" id="siTo"></div>
+ <div data-si="month"><label for="siMonth">Month</label><input type="month" id="siMonth"></div>
+ <div><label for="siStu">Student</label><select id="siStu"></select></div>
 </div>
-
-<div class="r">
-<input type="date" id="tlDate" aria-label="Choose day">
-</div>
-
-</div>
-
-<div class="cbox" id="tlBox" hidden>
-<canvas id="tlChart"></canvas>
-</div>
-
-<div class="empty" id="tlEmpty" hidden>
-No entries on this day.
-</div>
-
-<div class="sc">
-<table>
-<thead>
-<tr>
-<th>Student</th>
-<th>Entry no.</th>
-<th>In time</th>
-<th>Out time</th>
-<th>Duration</th>
-</tr>
-</thead>
-<tbody id="tlTb"></tbody>
-</table>
-</div>
-
+<div id="siProfile" tabindex="-1" hidden></div>
+<div class="lh"><p class="sub" style="margin:0" id="siSum" aria-live="polite"></p>
+ <button type="button" class="btn2" id="siCsv">Export this view as CSV</button></div>
+<div class="sc"><table>
+<thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th></tr></thead>
+<tbody id="siTb"></tbody>
+</table></div>
+<div class="empty" id="siEmpty" hidden>No entries in this period. Choose another date or “All records”.</div>
 </div>
 </details>
 
@@ -1581,13 +1572,19 @@ async function loadRows(){
 
  try{
 
-  const {data,error}=await sb
-   .from('entries')
-   .select('id,student_id,date,time_in,time_out,working_summary')
-   .order('date',{ascending:false})
-   .order('time_in',{ascending:false});
-
-  if(error)throw error;
+  const data=[];
+  for(let from=0;;from+=1000){
+   const {data:page,error}=await sb
+    .from('entries')
+    .select('id,student_id,date,time_in,time_out,working_summary')
+    .order('date',{ascending:false})
+    .order('time_in',{ascending:false})
+    .order('id')
+    .range(from,from+999);
+   if(error)throw error;
+   data.push(...page);
+   if(page.length<1000)break;
+  }
 
   rows=data.map(e=>({
    id:e.id,
@@ -1749,7 +1746,6 @@ buildTP('tin');
 buildTP('tout');
 
 $('#dt').value=todayStr();
-$('#tlDate').value=todayStr();
 
 /* ---------- form ---------- */
 
@@ -1997,9 +1993,6 @@ function shift(n){
 
  showAll=false;
 
- $('#tlDate').value=
-  selDay||ym+'-01';
-
  render();
 }
 
@@ -2016,39 +2009,10 @@ $('#more').onclick=()=>{
  renderTable();
 };
 
-$('#tlDate').onchange=()=>{
-
- const v=$('#tlDate').value;
-
- if(!v)return;
-
- if(v.slice(0,7)!==ym){
-
-  ym=v.slice(0,7);
-  selDay=v;
-  showAll=false;
-  render();
-
- }
-
- else{
-
-  selDay=v;
-  renderCal();
-  renderTimeline();
-
- }
-};
-
 function pickDay(ds){
-
  selDay=ds;
-
- $('#tlDate').value=ds;
-
  renderCal();
- renderTimeline();
-};
+}
 
 /* ---------- charts ---------- */
 
@@ -2251,7 +2215,6 @@ function render(){
  renderStats();
  renderLive();
  renderLabActivities();
- renderTimeline();
  renderChart(ml);
  renderCal();
  renderTable(ml);
@@ -2512,314 +2475,6 @@ function renderLabActivities(){
      ${esc(r.working_summary)}
     </td>
    </tr>`
-  )
-  .join('');
-}
-
-/* ---------- single-day timeline ---------- */
-
-function renderTimeline(){
-
- const d=
-  $('#tlDate').value||todayStr();
-
- const isT=d===todayStr();
-
- const nowM=tm(nowT());
-
- const g=
-  groupDay(d)
-  .sort(
-   (a,b)=>
-    a.a[0].tin.localeCompare(
-     b.a[0].tin
-    )
-  );
-
- if(charts.tl){
-  charts.tl.destroy();
-  charts.tl=null;
- }
-
- $('#tlEmpty').hidden=g.length>0;
- $('#tlBox').hidden=!g.length;
-
- if(!g.length){
-
-  $('#tlTb').innerHTML='';
-
-  $('#tlSub').textContent=
-   'Pick a day to see every student\'s in and out time.';
-
-  return;
- }
-
- const ent=
-  g.reduce(
-   (s,x)=>s+x.n,
-   0
-  );
-
- const title=
-  new Date(d+'T00:00:00')
-  .toLocaleDateString(
-   'en-GB',
-   {
-    weekday:'long',
-    day:'numeric',
-    month:'long',
-    year:'numeric'
-   }
-  );
-
- $('#tlSub').textContent=
-  title+
-  ': '+
-  g.length+
-  ' student'+
-  (g.length>1?'s':'')+
-  ', '+
-  ent+
-  ' entr'+
-  (ent===1?'y':'ies')+
-  '.';
-
- const end=r=>
-  r.tout
-  ?(
-   tm(r.tout)>tm(r.tin)
-   ?tm(r.tout)
-   :1440
-  )
-  :(
-   isT
-   ?Math.max(
-     nowM,
-     tm(r.tin)+1
-    )
-   :tm(r.tin)+5
-  );
-
- const K=
-  Math.max(
-   ...g.map(x=>x.n)
-  );
-
- const pal=[
-  '#0e7490',
-  '#a16207',
-  '#0a2540',
-  '#15803d',
-  '#7a4fa3',
-  '#b3261e'
- ];
-
- let lo=1440;
- let hi=0;
-
- g.forEach(x=>
-  x.a.forEach(r=>{
-   lo=Math.min(
-    lo,
-    tm(r.tin)
-   );
-
-   hi=Math.max(
-    hi,
-    end(r)
-   );
-  })
- );
-
- const xmin=
-  Math.max(
-   0,
-   Math.floor(lo/60)-1
-  );
-
- const xmax=
-  Math.min(
-   24,
-   Math.ceil(hi/60)+1
-  );
-
- const ds=
-  [...Array(K)]
-  .map(
-   (_,i)=>({
-    label:'Entry '+(i+1),
-    grouped:false,
-    barThickness:18,
-    borderRadius:3,
-    backgroundColor:
-     pal[i%pal.length],
-
-    data:
-     g.map(
-      x=>
-       x.a[i]
-       ?[
-        tm(x.a[i].tin)/60,
-        end(x.a[i])/60
-       ]
-       :null
-     ),
-
-    rec:
-     g.map(
-      x=>x.a[i]||null
-     )
-   })
-  );
-
- $('#tlBox').style.height=
-  Math.max(
-   180,
-   g.length*40+100
-  )+'px';
-
- if(typeof Chart!=='undefined')
-
-  charts.tl=
-   new Chart(
-    $('#tlChart'),
-    {
-     type:'bar',
-
-     data:{
-      labels:
-       g.map(x=>nm(x.sid)),
-      datasets:ds
-     },
-
-     options:{
-      indexAxis:'y',
-      responsive:true,
-      maintainAspectRatio:false,
-
-      plugins:{
-
-       legend:{
-        display:K>1,
-        position:'bottom'
-       },
-
-       tooltip:{
-        callbacks:{
-         label:c=>{
-          const r=
-           c.dataset.rec[c.dataIndex];
-
-          return r
-           ?' In '+t12(r.tin)+
-            ', Out '+
-            (
-             r.tout
-             ?t12(r.tout)
-             :(isT
-              ?'still in lab'
-              :'not recorded')
-            )+
-            ' ('+
-            fmt(durMin(r))+
-            ')'
-           :'';
-         }
-        }
-       }
-      },
-
-      scales:{
-
-       x:{
-        min:xmin,
-        max:xmax,
-        grid:{
-         color:'#e8eef1'
-        },
-        title:{
-         display:true,
-         text:'Time of day'
-        },
-        ticks:{
-         stepSize:1,
-         font:{
-          family:'IBM Plex Sans'
-         },
-         callback:
-          v=>
-           t12(
-            pad(
-             Math.floor(v)%24
-            )+
-            ':00'
-           )
-        }
-       },
-
-       y:{
-        grid:{
-         display:false
-        },
-        ticks:{
-         font:{
-          family:'IBM Plex Sans',
-          size:12
-         },
-         callback(v){
-          const n=
-           this.getLabelForValue(v);
-
-          return n.length>18
-           ?n.slice(0,17)+'\u2026'
-           :n;
-         }
-        }
-       }
-
-      }
-     }
-    }
-   );
-
- $('#tlTb').innerHTML=
-  g
-  .flatMap(
-   x=>
-    x.a.map(
-     (r,i)=>
-      `<tr>
-
-       <td data-l="Student">
-        <b>${esc(nm(x.sid))}</b>
-       </td>
-
-       <td data-l="Entry no.">
-        ${i+1} of ${x.n}
-       </td>
-
-       <td data-l="In time">
-        ${t12(r.tin)}
-       </td>
-
-       <td data-l="Out time">
-        ${
-         r.tout
-         ?t12(r.tout)
-         :(isT
-          ?'<span class="pill live">In lab</span>'
-          :'-')
-        }
-       </td>
-
-       <td data-l="Duration">
-        <span class="dur">
-         ${fmt(durMin(r))}
-        </span>
-       </td>
-
-      </tr>`
-    )
   )
   .join('');
 }
@@ -5021,6 +4676,83 @@ $('#saExport').onclick=()=>{
 };
 loadStaffAttendance().then(loadStaff).then(renderStaffAttendance);
 setInterval(loadStaffAttendance,60000);
+
+/* ---------- admin: student in and out times ---------- */
+const siLink=(id,text)=>`<button type="button" class="si-link" data-stu="${esc(id)}">${esc(text)}</button>`;
+function siPeriod(){
+ const m=$('#siMode').value;
+ if(m==='day'){const d=$('#siDay').value;return{a:d,b:d,label:d};}
+ if(m==='month'){const v=$('#siMonth').value;return{a:v+'-01',b:v+'-31',label:v};}
+ if(m==='range'){let a=$('#siFrom').value,b=$('#siTo').value;if(a>b)[a,b]=[b,a];return{a,b,label:a+' to '+b};}
+ return{a:'0000',b:'9999',label:'All records'};
+}
+const siIn=(d,p)=>d>=p.a&&d<=p.b;
+function siList(){
+ const p=siPeriod(),id=$('#siStu').value;
+ return rows.filter(r=>siIn(r.date,p)&&(!id||String(r.sid)===id))
+  .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin));
+}
+const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
+function renderStudentLog(){
+ if(!IS_ADMIN)return;
+ const mode=$('#siMode').value;
+ document.querySelectorAll('[data-si]').forEach(e=>e.hidden=e.dataset.si!==mode);
+ const sel=$('#siStu'),cur=sel.value;
+ const ids=[...new Set([...Object.keys(STUDENTS),...rows.map(r=>String(r.sid))])].sort((a,b)=>nm(a).localeCompare(nm(b)));
+ if(document.activeElement!==sel){
+  sel.innerHTML='<option value="">All students</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('');
+  sel.value=cur;
+ }
+ const list=siList(),id=sel.value,p=siPeriod();
+ const mins=list.reduce((t,r)=>t+durMin(r),0),days=new Set(list.map(r=>r.date)).size;
+ $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total.`;
+ $('#siEmpty').hidden=list.length>0;
+ $('#siTb').innerHTML=list.map(r=>`<tr>
+  <td data-l="Date">${esc(r.date)}</td>
+  <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
+  <td data-l="ID">${siLink(r.sid,r.sid)}</td>
+  <td data-l="In">${t12(r.tin)}</td>
+  <td data-l="Out">${siOut(r)}</td>
+  <td data-l="Duration"><span class="dur">${fmt(durMin(r))}</span></td>
+  <td data-l="Activity" class="small">${esc(r.working_summary||'-')}</td></tr>`).join('');
+ const box=$('#siProfile');
+ box.hidden=!id;
+ if(!id)return;
+ const info=PROFILE_DATA.find(x=>x.id===id)||{};
+ const fw=fwRows.filter(r=>String(r.sid)===id&&siIn(r.date,p)).sort((a,b)=>b.date.localeCompare(a.date));
+ const papers=rsRows.filter(r=>String(r.student_id)===id);
+ const acts={};
+ list.forEach(r=>String(r.working_summary||'').split(';').map(v=>v.trim()).filter(Boolean).forEach(v=>acts[v]=(acts[v]||0)+1));
+ const all=rows.filter(r=>String(r.sid)===id).map(r=>r.date).sort();
+ const line=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+ box.innerHTML=`<div class="si-head"><div><h3>${esc(nm(id))}</h3><span class="small">ID ${esc(id)}</span></div>
+   <button type="button" class="btn2" data-stu="">Back to all students</button></div>
+  <div class="si-stats">${[['Days present',days],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <dl>${line('Session',esc(info.session||'-'))}${line('Email',esc(info.email||'-'))}${line('Mobile',esc(info.mobile||'-'))}
+  ${line('Projects',esc((info.projects||[]).join(', ')||'-'))}
+  ${line('Research papers',papers.map(r=>esc(r.title+' ('+r.status+')')).join('<br>')||'-')}
+  ${line('Activities in period',Object.entries(acts).map(([k,n])=>esc(k)+' × '+n).join('<br>')||'-')}
+  ${line('Field work in period',fw.map(r=>esc(r.date+', '+r.place)+' ('+t12(r.tin)+' – '+t12(r.tout)+')').join('<br>')||'-')}
+  ${line('First and last visit',all.length?esc(all[0]+' and '+all[all.length-1]):'-')}</dl>`;
+}
+$('#siDay').value=$('#siFrom').value=$('#siTo').value=todayStr();
+$('#siFrom').value=todayStr().slice(0,8)+'01';
+$('#siMonth').value=todayStr().slice(0,7);
+['siMode','siDay','siFrom','siTo','siMonth','siStu'].forEach(i=>$('#'+i).addEventListener('change',()=>{$('#siStu').blur();renderStudentLog();}));
+$('#siCard').addEventListener('click',e=>{
+ const b=e.target.closest('[data-stu]');if(!b)return;
+ $('#siStu').value=b.dataset.stu;
+ renderStudentLog();
+ if(b.dataset.stu){$('#siProfile').focus({preventScroll:true});$('#siProfile').scrollIntoView({block:'start'});}
+});
+$('#siCsv').onclick=()=>{
+ if(!IS_ADMIN)return;
+ const list=siList();
+ if(!list.length)return alert('No entries to export for this period.');
+ download('COOPLab_Student_Times_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
+  [['Date','Student','ID','In','Out','Duration','Activity'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||''])]);
+};
+(function(){const prev=render;render=function(){prev();renderStudentLog();};})();
 
 /* ---------- start ---------- */
 
