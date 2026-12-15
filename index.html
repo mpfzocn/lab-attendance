@@ -526,6 +526,7 @@ body:not(.is-admin) #vsForm,body:not(.is-admin) .sid-col,body.is-admin #vsLogin{
 #siProfile dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:7px 12px;margin:0;font-size:13.5px;overflow-wrap:anywhere}
 #siProfile dt{color:var(--mute)}#siProfile dd{margin:0}
 .si-filters [hidden]{display:none}
+body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
 </style>
 </head>
 
@@ -926,10 +927,11 @@ No working summaries submitted yet today.
 </section>
 
 <!-- 3. ADMIN ONLY: Student in and out times -->
-<details class="card-toggle t-admin admin-only" id="siCard" hidden open>
+<details class="card-toggle t-admin" id="siCard" open>
 <summary>Student Lab Records</summary>
 <div class="toggle-body">
-<p class="sub">Choose a period. Click a student name or ID to see that student's full lab record.</p>
+<button type="button" class="btn2" id="siLogin">Sign in to view records</button>
+<div id="siBody">
 <div class="si-filters">
  <div><label for="siMode">Show</label><select id="siMode"><option value="day">Single date</option><option value="range">Date range</option><option value="month">Month</option><option value="all">All records</option></select></div>
  <div data-si="day"><label for="siDay">Date</label><input type="date" id="siDay"></div>
@@ -947,6 +949,7 @@ No working summaries submitted yet today.
 <tbody id="siTb"></tbody>
 </table></div>
 <div class="empty" id="siEmpty" hidden>No entries in this period. Choose another date or “All records”.</div>
+</div>
 </div>
 </details>
 
@@ -2767,7 +2770,7 @@ function renderDay(){
     r.date===selDay &&
     r.tout &&
     r.working_summary &&
-    summaryVisible(r.sid)
+    String(r.sid)!=='18207059'
   );
 
  const summaryByEntry={};
@@ -3582,6 +3585,7 @@ function enableAdmin(){
     loadFieldWork().then(render);
 }
 $('#vsLogin').onclick=openLogin;
+$('#siLogin').onclick=openLogin;
 sessionStorage.removeItem('cooplab_admin');
 if(new URLSearchParams(location.search).has('admin'))openLogin();
 
