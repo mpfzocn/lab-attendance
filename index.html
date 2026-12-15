@@ -619,6 +619,10 @@ body:not(.is-admin) #vsForm,body:not(.is-admin) .sid-col,body.is-admin #vsLogin{
    <label for="fwPlace">Place of field work</label>
    <input id="fwPlace" type="text" maxlength="200" placeholder="e.g. St. Martin's Island, Cox's Bazar">
 
+   <label for="fwPhoto">Field work photo (optional)</label>
+   <input id="fwPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+   <div id="fwPreview"></div>
+
    <label>Activity</label>
    <div class="fw-act"><span class="dur">Data collection</span><span class="small">Saved automatically with this entry.</span></div>
 
@@ -3575,6 +3579,7 @@ function enableAdmin(){
     updateMobileDashboard();
     loadLeave().then(render);
     loadRemote().then(render);
+    loadFieldWork().then(render);
 }
 $('#vsLogin').onclick=openLogin;
 sessionStorage.removeItem('cooplab_admin');
@@ -4029,6 +4034,16 @@ function adminDayEditor(day){
 const FW_LS='sodic_fieldwork_v1';
 const FW_ACTIVITY='Data collection';
 let fwRows=[];
+let fwPhotoData='';
+function fwPhotoReset(){fwPhotoData='';$('#fwPhoto').value='';$('#fwPreview').innerHTML='';}
+$('#fwPhoto').onchange=async()=>{
+ const f=$('#fwPhoto').files[0];if(!f)return fwPhotoReset();
+ try{
+  fwPhotoData=await vsShrink(f);
+  $('#fwPreview').innerHTML=vsFrame(fwPhotoData).replace('class="vs-photo"','class="vs-photo" style="max-width:240px;margin-top:8px"')+'<button type="button" class="lnk" id="fwRemovePhoto" style="margin:4px 0 0">Remove photo</button>';
+  $('#fwRemovePhoto').onclick=fwPhotoReset;
+ }catch(e){fwPhotoReset();fwMsg(e.message,'bad');}
+};
 
 function setHomeTab(tab){
  const dash=document.getElementById('mobileDashboard');
@@ -4062,15 +4077,15 @@ async function loadFieldWork(){
  if(CLOUD&&sb){
   try{
    const {data,error}=await sb.from('field_work')
-    .select('id,student_id,date,time_in,time_out,place,activity,remarks')
+    .select('*')
     .order('date',{ascending:false})
     .order('time_in',{ascending:false})
-    .limit(200);
+    .limit(1000);
    if(error)throw error;
    cloud=data.map(e=>({
     id:e.id,sid:e.student_id,date:e.date,
     tin:String(e.time_in).slice(0,5),tout:String(e.time_out).slice(0,5),
-    place:e.place||'',activity:e.activity||FW_ACTIVITY,remarks:e.remarks||''
+    place:e.place||'',activity:e.activity||FW_ACTIVITY,remarks:e.remarks||'',photo:e.photo||''
    }));
   }catch(e){console.warn('Could not load field_work table',e);}
  }
@@ -4084,11 +4099,13 @@ function renderFieldWork(){
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
   .slice(0,10);
  el.innerHTML=list.length
-  ?list.map(r=>`<div class="activity-row"><span class="activity-dot"></span><div>
+  ?list.map(r=>`<div class="vs-row"><div class="vs-info">
     <b>${esc(nm(r.sid))}</b>
-    <small>${esc(r.place)} · ${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))}) · ${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
+    <small>${esc(r.place)}</small>
+    <small>${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))})</small>
+    <small>${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
     ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
-   </div></div>`).join('')
+   </div>${vsFrame(r.photo)}</div>`).join('')
   :'<div class="empty-note">No field work entries yet.</div>';
  renderFieldWorkReport();
 }
@@ -4145,17 +4162,19 @@ $('#fwSave').onclick=async()=>{
  try{
   if(CLOUD&&sb){
    const {error}=await sb.from('field_work').insert([{
-    student_id:sid,date,time_in:tin,time_out:tout,place,activity:FW_ACTIVITY,remarks
+    student_id:sid,date,time_in:tin,time_out:tout,place,activity:FW_ACTIVITY,remarks,
+    ...(fwPhotoData?{photo:fwPhotoData}:{})
    }]);
    if(error)throw error;
   }else{
    throw new Error('offline');
   }
  }catch(e){
+  if(/photo/i.test(e.message||'')){btn.disabled=false;return fwMsg('Photo not saved. Run fieldwork_photo.sql in Supabase, then try again.','bad');}
   console.warn('Field work saved locally',e);
   try{
    const cur=JSON.parse(localStorage.getItem(FW_LS)||'[]');
-   cur.push({id:Date.now(),sid,date,tin,tout,place,activity:FW_ACTIVITY,remarks});
+   cur.push({id:Date.now(),sid,date,tin,tout,place,activity:FW_ACTIVITY,remarks,photo:fwPhotoData});
    localStorage.setItem(FW_LS,JSON.stringify(cur));
    savedLocal=true;
   }catch(err){
@@ -4176,6 +4195,7 @@ $('#fwSave').onclick=async()=>{
  $('#fwWho').className='fw-who';
  set24('fwIn','');set24('fwOut','');
  $('#fwPlace').value='';$('#fwRemarks').value='';
+ fwPhotoReset();
  btn.disabled=false;
 };
 
@@ -4731,6 +4751,19 @@ const siRemoteRow=r=>`<tr>
   <td data-l="Duration"><span class="dur">${esc(r.type)}</span><div class="small">${esc(rmTime(r))}</div></td>
   <td data-l="Activity" class="small">${esc(r.work)}${r.local?'<br>Saved on this device only':''}</td>
   <td data-l="Edit"><button type="button" class="btn-edit" data-rm-edit="${esc(String(r.id))}">Edit</button> <button type="button" class="btn-edit" data-rm-del="${esc(String(r.id))}">Remove</button></td></tr>`;
+function siField(){
+ const p=siPeriod(),id=$('#siStu').value;
+ return fwRows.filter(r=>siIn(r.date,p)&&(!id||String(r.sid)===id)).sort((a,b)=>b.date.localeCompare(a.date));
+}
+const siFieldRow=r=>`<tr>
+  <td data-l="Date">${esc(r.date)}</td>
+  <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
+  <td data-l="ID">${siLink(r.sid,r.sid)}</td>
+  <td data-l="In">${t12(r.tin)}</td>
+  <td data-l="Out">${t12(r.tout)}</td>
+  <td data-l="Duration"><span class="dur">Field work</span><div class="small">${fmt(diff(r.tin,r.tout))}</div></td>
+  <td data-l="Activity" class="small">${esc(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
+  <td data-l="Edit">-</td></tr>`;
 const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
 function renderStudentLog(){
  if(!IS_ADMIN)return;
@@ -4742,13 +4775,13 @@ function renderStudentLog(){
   sel.innerHTML='<option value="">All students</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('');
   sel.value=cur;
  }
- const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves(),rm=siRemote();
+ const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves(),rm=siRemote(),fw=siField();
  const mins=list.reduce((t,r)=>t+durMin(r),0),days=new Set(list.map(r=>r.date)).size;
- $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s), ${rm.length} home / online work entr${rm.length===1?'y':'ies'}.`;
- $('#siEmpty').hidden=list.length+lv.length+rm.length>0;
- $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''})),...rm.map(x=>({...x,remote:true}))]
+ $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s), ${rm.length} home / online work entr${rm.length===1?'y':'ies'}, ${fw.length} field work entr${fw.length===1?'y':'ies'}.`;
+ $('#siEmpty').hidden=list.length+lv.length+rm.length+fw.length>0;
+ $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''})),...rm.map(x=>({...x,remote:true})),...fw.map(x=>({...x,field:true}))]
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
-  .map(r=>r.remote?siRemoteRow(r):`<tr>
+  .map(r=>r.field?siFieldRow(r):r.remote?siRemoteRow(r):`<tr>
   <td data-l="Date">${esc(r.date)}</td>
   <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
   <td data-l="ID">${siLink(r.sid,r.sid)}</td>
@@ -4761,7 +4794,6 @@ function renderStudentLog(){
  box.hidden=!id;
  if(!id)return;
  const info=PROFILE_DATA.find(x=>x.id===id)||{};
- const fw=fwRows.filter(r=>String(r.sid)===id&&siIn(r.date,p)).sort((a,b)=>b.date.localeCompare(a.date));
  const papers=rsRows.filter(r=>String(r.student_id)===id);
  const acts={};
  list.forEach(r=>String(r.working_summary||'').split(';').map(v=>v.trim()).filter(Boolean).forEach(v=>acts[v]=(acts[v]||0)+1));
@@ -4769,7 +4801,7 @@ function renderStudentLog(){
  const line=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  box.innerHTML=`<div class="si-head"><div><h3>${esc(nm(id))}</h3><span class="small">ID ${esc(id)}</span></div>
    <button type="button" class="btn2" data-stu="">Back to all students</button></div>
-  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Home / online',rm.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Home / online',rm.length],['Field work',fw.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
   <dl>${line('Session',esc(info.session||'-'))}${line('Email',esc(info.email||'-'))}${line('Mobile',esc(info.mobile||'-'))}
   ${line('Projects',esc((info.projects||[]).join(', ')||'-'))}
   ${line('Research papers',papers.map(r=>esc(r.title+' ('+r.status+')')).join('<br>')||'-')}
@@ -4790,10 +4822,10 @@ $('#siCard').addEventListener('click',e=>{
 });
 $('#siCsv').onclick=()=>{
  if(!IS_ADMIN)return;
- const list=siList(),lv=siLeaves(),rm=siRemote();
- if(!list.length&&!lv.length&&!rm.length)return alert('Nothing to export for this period.');
+ const list=siList(),lv=siLeaves(),rm=siRemote(),fw=siField();
+ if(!list.length&&!lv.length&&!rm.length&&!fw.length)return alert('Nothing to export for this period.');
  download('COOPLab_Student_Lab_Records_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
-  [['Date','Student','ID','In','Out','Duration','Activity','Home / online time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',r.type,r.work,rmTime(r)])]);
+  [['Date','Student','ID','In','Out','Duration','Activity','Home / online time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',r.type,r.work,rmTime(r)]),...fw.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])]);
 };
 (function(){const prev=render;render=function(){prev();renderStudentLog();};})();
 
