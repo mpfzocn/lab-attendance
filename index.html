@@ -4097,7 +4097,7 @@ function renderFieldWork(){
  if(!el)return;
  const list=fwRows.slice()
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
-  .slice(0,10);
+  .slice(0,IS_ADMIN?undefined:10);
  el.innerHTML=list.length
   ?list.map(r=>`<div class="vs-row"><div class="vs-info">
     <b>${esc(nm(r.sid))}</b>
@@ -4105,6 +4105,7 @@ function renderFieldWork(){
     <small>${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))})</small>
     <small>${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
     ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
+    ${IS_ADMIN?`<div class="rs-actions"><button type="button" class="btn2" data-fw-edit="${esc(String(r.id))}">Edit</button></div>`:''}
    </div>${vsFrame(r.photo)}</div>`).join('')
   :'<div class="empty-note">No field work entries yet.</div>';
  renderFieldWorkReport();
@@ -4763,7 +4764,7 @@ const siFieldRow=r=>`<tr>
   <td data-l="Out">${t12(r.tout)}</td>
   <td data-l="Duration"><span class="dur">Field work</span><div class="small">${fmt(diff(r.tin,r.tout))}</div></td>
   <td data-l="Activity" class="small">${esc(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
-  <td data-l="Edit">-</td></tr>`;
+  <td data-l="Edit"><button type="button" class="btn-edit" data-fw-edit="${esc(String(r.id))}">Edit</button></td></tr>`;
 const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
 function renderStudentLog(){
  if(!IS_ADMIN)return;
@@ -5004,6 +5005,71 @@ document.addEventListener('click',async e=>{
   if(error||!data.length)return alert('Not removed. Check remote_setup.sql and your connection.');
  }
  await loadRemote();render();
+});
+
+/* ---------- admin: edit field work ---------- */
+function openFieldEdit(r){
+ if(!IS_ADMIN||$('#feBack'))return;
+ let photo=null; /* null = unchanged, '' = remove, data URL = new */
+ const d=document.createElement('div');
+ d.id='feBack';d.className='ed-back open';
+ d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="feTitle"><h3 id="feTitle">Edit field work</h3>
+  <label for="feSid">Student</label><select id="feSid">${[...new Set([...Object.keys(STUDENTS),String(r.sid)])].sort((a,b)=>nm(a).localeCompare(nm(b))).map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('')}</select>
+  <label for="feDate">Date</label><input type="date" id="feDate">
+  <label>In time</label><div class="tp" id="feIn"></div>
+  <label>Out time</label><div class="tp" id="feOut"></div>
+  <label for="fePlace">Place of field work</label><input type="text" id="fePlace" maxlength="200">
+  <label for="feRemarks">Remarks (optional)</label><input type="text" id="feRemarks" maxlength="400">
+  <label for="fePhoto">Add or replace photo</label><input type="file" id="fePhoto" accept="image/jpeg,image/png,image/webp">
+  <div id="fePreview" style="margin-top:8px"></div>
+  <button type="button" class="lnk" id="feNoPhoto">Remove photo</button>
+  <div class="ed-msg" id="feMsg" role="status"></div>
+  <div class="ed-actions"><button type="button" class="btn2" id="feCancel">Cancel</button><button type="button" class="btn2 ed-save" id="feSave">Save changes</button></div></div>`;
+ document.body.appendChild(d);
+ buildTP('feIn');buildTP('feOut');
+ $('#feSid').value=String(r.sid);$('#feDate').value=r.date;
+ set24('feIn',r.tin);set24('feOut',r.tout);
+ $('#fePlace').value=r.place;$('#feRemarks').value=r.remarks||'';
+ const show=src=>{$('#fePreview').innerHTML=vsFrame(src);$('#feNoPhoto').hidden=!src;};
+ show(r.photo||'');
+ const say=t=>{$('#feMsg').textContent=t;$('#feMsg').style.color='var(--bad)';};
+ $('#fePhoto').onchange=async()=>{
+  const f=$('#fePhoto').files[0];if(!f)return;
+  try{photo=await vsShrink(f);show(photo);}catch(e){say(e.message);$('#fePhoto').value='';}
+ };
+ $('#feNoPhoto').onclick=()=>{photo='';$('#fePhoto').value='';show('');};
+ $('#feCancel').onclick=()=>d.remove();
+ $('#feSave').onclick=async()=>{
+  const sid=$('#feSid').value,date=$('#feDate').value,tin=get24('feIn'),tout=get24('feOut');
+  const place=$('#fePlace').value.trim(),remarks=$('#feRemarks').value.trim();
+  if(!date)return say('Choose the date.');
+  if(!tin||!tout)return say('Set both in time and out time.');
+  if(tm(tout)<=tm(tin))return say('Out time must be after in time.');
+  if(!place)return say('Enter the place of field work.');
+  const extra=photo===null?{}:{photo};
+  $('#feSave').disabled=true;
+  try{
+   if(r.local){
+    const list=JSON.parse(localStorage.getItem(FW_LS)||'[]').map(x=>String(x.id)===String(r.id)?{...x,sid,date,tin,tout,place,remarks,...extra}:x);
+    localStorage.setItem(FW_LS,JSON.stringify(list));
+   }else{
+    const {data,error}=await sb.from('field_work').update({student_id:sid,date,time_in:tin,time_out:tout,place,remarks,...extra}).eq('id',r.id).select('id');
+    if(error)throw error;
+    if(!data.length)throw new Error('No row updated');
+   }
+  }catch(e){
+   console.warn('Field work not updated',e);
+   $('#feSave').disabled=false;
+   return say(/photo/i.test(e.message||'')?'Not saved. Run fieldwork_photo.sql in Supabase first.':'Not saved. Run fieldwork_edit.sql in Supabase and check your connection.');
+  }
+  d.remove();await loadFieldWork();render();
+ };
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-fw-edit]');
+ if(!b||!IS_ADMIN)return;
+ const r=fwRows.find(x=>String(x.id)===b.dataset.fwEdit);
+ if(r)openFieldEdit(r);
 });
 
 /* ---------- start ---------- */
