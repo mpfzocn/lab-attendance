@@ -2677,6 +2677,7 @@ function renderCal(){
     }
     ${sf?`<span class="cs">${sf} staff</span>`:''}
     ${IS_ADMIN&&lvOn(ds).length?`<span class="cs">${lvOn(ds).length} leave</span>`:''}
+    ${IS_ADMIN&&rmOn(ds).length?`<span class="cs">${rmOn(ds).length} remote</span>`:''}
 
    </button>`;
  }
@@ -3573,6 +3574,7 @@ function enableAdmin(){
     renderFieldWork();
     updateMobileDashboard();
     loadLeave().then(render);
+    loadRemote().then(render);
 }
 $('#vsLogin').onclick=openLogin;
 sessionStorage.removeItem('cooplab_admin');
@@ -3903,7 +3905,8 @@ function adminDayEditor(day){
  return `<div class="day-edit-box" data-html2canvas-ignore="true">
   <h4>Admin: edit check-in / check-out times for this day</h4>`+
   (list.length?list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> &nbsp; In ${t12(r.tin)} &ndash; Out ${r.tout?t12(r.tout):'not recorded'}${r.working_summary?`<br><small>Work done: ${esc(r.working_summary)}</small>`:''}</span><button class="btn-edit" type="button" data-edit="${esc(String(r.id))}">Edit</button></div>`).join(''):'<p class="small" style="margin:0 0 8px">No entries yet for this day.</p>')+
-  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button> <button class="btn2" type="button" data-leave-day="${day}">+ Mark leave</button></div>`+
+  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button> <button class="btn2" type="button" data-leave-day="${day}">+ Mark leave</button> <button class="btn2" type="button" data-rm-day="${day}">+ Add home / online work</button></div>`+
+  rmSection(day)+
   `<h4 style="margin-top:14px">On leave (${lvOn(day).length})</h4>`+
   (lvOn(day).map(l=>`<div class="day-edit-row"><span><b>${esc(nm(l.sid))}</b>${l.note?' &ndash; '+esc(l.note):''}</span><button class="btn-edit" type="button" data-leave-del="${esc(String(l.id))}">Remove</button></div>`).join('')||'<p class="small" style="margin:0">Nobody is marked on leave.</p>')+`</div>`;
 }
@@ -4848,6 +4851,109 @@ document.addEventListener('click',async e=>{
   if(error||!data.length)return alert('Not removed. Check leave_setup.sql and your connection.');
  }
  await loadLeave();render();
+});
+
+/* ---------- work from home / online (admin only, separate from lab hours) ---------- */
+const RM_LS='cooplab_remote_v1';
+const RM_TYPES=['Work from home','Online lab meeting','Online project meeting','Other lab-related work'];
+var rmRows=[]; /* var: the calendar may read this early */
+const rmOn=date=>(rmRows||[]).filter(r=>r.date===date);
+const rmLocal=()=>{try{return JSON.parse(localStorage.getItem(RM_LS))||[];}catch(e){return [];}};
+const rmTime=r=>r.tin&&r.tout?t12(r.tin)+' – '+t12(r.tout)+' ('+fmt(diff(r.tin,r.tout))+')':'Time not recorded';
+async function loadRemote(){
+ let cloud=[];
+ if(CLOUD&&sb){
+  try{
+   const {data,error}=await sb.from('student_remote').select('*').order('date',{ascending:false});
+   if(error)throw error;
+   cloud=data.map(e=>({id:e.id,sid:e.student_id,date:e.date,type:e.work_type,tin:String(e.time_in||'').slice(0,5),tout:String(e.time_out||'').slice(0,5),work:e.work_done||''}));
+  }catch(e){console.warn('Could not load student_remote table',e);}
+ }
+ rmRows=cloud.concat(rmLocal().map(r=>({...r,local:true})));
+}
+function rmSection(day){
+ const list=rmOn(day);
+ return `<h4 style="margin-top:14px">Work from home / online (${list.length})</h4>`+
+  (list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> – ${esc(r.type)}<br><small>${esc(rmTime(r))}</small><br><small>Work done: ${esc(r.work)}</small>${r.local?'<br><small>Saved on this device only</small>':''}</span><span><button class="btn-edit" type="button" data-rm-edit="${esc(String(r.id))}">Edit</button> <button class="btn-edit" type="button" data-rm-del="${esc(String(r.id))}">Remove</button></span></div>`).join('')
+  ||'<p class="small" style="margin:0">No home or online work recorded.</p>');
+}
+function openRemote(day,old){
+ if(!IS_ADMIN||$('#rmBack'))return;
+ const d=document.createElement('div');
+ d.id='rmBack';d.className='ed-back open';
+ d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="rmTitle"><h3 id="rmTitle">${old?'Edit':'Add'} home / online work</h3>
+  <p class="small" style="margin:0">Recorded separately. It does not add to lab hours.</p>
+  <label for="rmSid">Student</label><select id="rmSid">${Object.keys(STUDENTS).sort((a,b)=>nm(a).localeCompare(nm(b))).map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('')}</select>
+  <label for="rmDate">Date</label><input type="date" id="rmDate">
+  <label for="rmType">Type</label><select id="rmType">${RM_TYPES.map(t=>`<option>${t}</option>`).join('')}</select>
+  <label>Start time (optional)</label><div class="tp" id="rmIn"></div>
+  <label>End time (optional)</label><div class="tp" id="rmOut"></div>
+  <label for="rmWork">Work done</label><input type="text" id="rmWork" maxlength="1500" placeholder="e.g. Joined lab meeting, revised manuscript">
+  <div class="vs-pick" id="rmTasks" role="group" aria-label="Work done" hidden></div>
+  <div class="ed-msg" id="rmMsg" role="status"></div>
+  <div class="ed-actions"><button type="button" class="btn2" id="rmCancel">Cancel</button><button type="button" class="btn2 ed-save" id="rmSave">Save</button></div></div>`;
+ document.body.appendChild(d);
+ buildTP('rmIn');buildTP('rmOut');
+ if(old){$('#rmSid').value=old.sid;$('#rmType').value=old.type;$('#rmWork').value=old.work;set24('rmIn',old.tin);set24('rmOut',old.tout);}
+ $('#rmDate').value=old?old.date:(day||todayStr());
+ /* the research associate gets the task checklist instead of free text */
+ const tasks=()=>{
+  const ra=$('#rmSid').value===RA_ID;
+  $('#rmWork').hidden=ra;$('#rmTasks').hidden=!ra;
+  if(!ra)return;
+  const done=$('#rmWork').value.split(';').map(v=>v.trim()).filter(Boolean);
+  $('#rmTasks').innerHTML=[...new Set([...RA_TASKS,...done])].map(t=>`<label><input type="checkbox" value="${esc(t)}" ${done.includes(t)?'checked':''}><span>${esc(t)}</span></label>`).join('');
+ };
+ $('#rmSid').onchange=()=>{$('#rmWork').value='';tasks();};
+ $('#rmTasks').onchange=()=>{$('#rmWork').value=[...$('#rmTasks').querySelectorAll('input:checked')].map(c=>c.value).join('; ');};
+ tasks();
+ $('#rmCancel').onclick=()=>d.remove();
+ $('#rmSave').onclick=async()=>{
+  const say=t=>{$('#rmMsg').textContent=t;$('#rmMsg').style.color='var(--bad)';};
+  const tin=get24('rmIn'),tout=get24('rmOut');
+  const v={sid:$('#rmSid').value,date:$('#rmDate').value,type:$('#rmType').value,tin:tin||'',tout:tout||'',work:$('#rmWork').value.trim()};
+  if(!v.date)return say('Choose a date.');
+  if(tin===null||tout===null||!tin!==!tout)return say('Set both start and end time, or leave both blank.');
+  if(tin&&tm(tout)<=tm(tin))return say('End time must be after start time.');
+  if(!v.work)return say('Add the work done.');
+  const row={student_id:v.sid,date:v.date,work_type:v.type,time_in:v.tin||null,time_out:v.tout||null,work_done:v.work};
+  $('#rmSave').disabled=true;
+  if(old&&!old.local){
+   const {data,error}=await sb.from('student_remote').update(row).eq('id',old.id).select();
+   if(error||!data.length){$('#rmSave').disabled=false;return say('Change not saved. Check the connection and remote_setup.sql.');}
+  }else{
+   try{
+    if(old||!CLOUD||!sb)throw new Error('local');
+    const {error}=await sb.from('student_remote').insert([row]);
+    if(error)throw error;
+   }catch(e){
+    console.warn('Saved locally',e);
+    try{
+     const keep=rmLocal().filter(r=>!old||String(r.id)!==String(old.id));
+     localStorage.setItem(RM_LS,JSON.stringify([...keep,{id:old?old.id:'R'+Date.now(),...v}]));
+    }catch(err){$('#rmSave').disabled=false;return say('Could not save.');}
+    if(!old)alert('Saved on this device only. Run remote_setup.sql in Supabase to share these records.');
+   }
+  }
+  d.remove();await loadRemote();render();
+ };
+}
+document.addEventListener('click',async e=>{
+ if(!IS_ADMIN)return;
+ const add=e.target.closest('[data-rm-day]');
+ if(add)return openRemote(add.dataset.rmDay);
+ const b=e.target.closest('[data-rm-edit],[data-rm-del]');
+ if(!b)return;
+ const r=rmRows.find(x=>String(x.id)===(b.dataset.rmEdit||b.dataset.rmDel));
+ if(!r)return;
+ if(b.dataset.rmEdit)return openRemote(r.date,r);
+ if(!confirm('Remove this entry for '+nm(r.sid)+' on '+r.date+'?'))return;
+ if(r.local)localStorage.setItem(RM_LS,JSON.stringify(rmLocal().filter(x=>String(x.id)!==String(r.id))));
+ else{
+  const {data,error}=await sb.from('student_remote').delete().eq('id',r.id).select();
+  if(error||!data.length)return alert('Not removed. Check remote_setup.sql and your connection.');
+ }
+ await loadRemote();render();
 });
 
 /* ---------- start ---------- */
