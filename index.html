@@ -923,7 +923,7 @@ No working summaries submitted yet today.
 
 <!-- 3. ADMIN ONLY: Student in and out times -->
 <details class="card-toggle t-admin admin-only" id="siCard" hidden open>
-<summary>Student in and out times</summary>
+<summary>Student Lab Records</summary>
 <div class="toggle-body">
 <p class="sub">Choose a period. Click a student name or ID to see that student's full lab record.</p>
 <div class="si-filters">
@@ -934,7 +934,7 @@ No working summaries submitted yet today.
  <div data-si="month"><label for="siMonth">Month</label><input type="month" id="siMonth"></div>
  <div><label for="siStu">Student</label><select id="siStu"></select></div>
 </div>
-<div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button></div>
+<div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button><button type="button" class="btn2" data-rm-day="">+ Add home / online work</button></div>
 <div id="siProfile" tabindex="-1" hidden></div>
 <div class="lh"><p class="sub" style="margin:0" id="siSum" aria-live="polite"></p>
  <button type="button" class="btn2" id="siCsv">Export this view as CSV</button></div>
@@ -4718,6 +4718,19 @@ function siList(){
  return rows.filter(r=>siIn(r.date,p)&&(!id||String(r.sid)===id))
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin));
 }
+function siRemote(){
+ const p=siPeriod(),id=$('#siStu').value;
+ return rmRows.filter(r=>siIn(r.date,p)&&(!id||r.sid===id)).sort((a,b)=>b.date.localeCompare(a.date));
+}
+const siRemoteRow=r=>`<tr>
+  <td data-l="Date">${esc(r.date)}</td>
+  <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
+  <td data-l="ID">${siLink(r.sid,r.sid)}</td>
+  <td data-l="In">-</td>
+  <td data-l="Out">-</td>
+  <td data-l="Duration"><span class="dur">${esc(r.type)}</span><div class="small">${esc(rmTime(r))}</div></td>
+  <td data-l="Activity" class="small">${esc(r.work)}${r.local?'<br>Saved on this device only':''}</td>
+  <td data-l="Edit"><button type="button" class="btn-edit" data-rm-edit="${esc(String(r.id))}">Edit</button> <button type="button" class="btn-edit" data-rm-del="${esc(String(r.id))}">Remove</button></td></tr>`;
 const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
 function renderStudentLog(){
  if(!IS_ADMIN)return;
@@ -4729,13 +4742,13 @@ function renderStudentLog(){
   sel.innerHTML='<option value="">All students</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('');
   sel.value=cur;
  }
- const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves();
+ const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves(),rm=siRemote();
  const mins=list.reduce((t,r)=>t+durMin(r),0),days=new Set(list.map(r=>r.date)).size;
- $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s).`;
- $('#siEmpty').hidden=list.length+lv.length>0;
- $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''}))]
+ $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s), ${rm.length} home / online work entr${rm.length===1?'y':'ies'}.`;
+ $('#siEmpty').hidden=list.length+lv.length+rm.length>0;
+ $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''})),...rm.map(x=>({...x,remote:true}))]
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
-  .map(r=>`<tr>
+  .map(r=>r.remote?siRemoteRow(r):`<tr>
   <td data-l="Date">${esc(r.date)}</td>
   <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
   <td data-l="ID">${siLink(r.sid,r.sid)}</td>
@@ -4756,11 +4769,12 @@ function renderStudentLog(){
  const line=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  box.innerHTML=`<div class="si-head"><div><h3>${esc(nm(id))}</h3><span class="small">ID ${esc(id)}</span></div>
    <button type="button" class="btn2" data-stu="">Back to all students</button></div>
-  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Home / online',rm.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
   <dl>${line('Session',esc(info.session||'-'))}${line('Email',esc(info.email||'-'))}${line('Mobile',esc(info.mobile||'-'))}
   ${line('Projects',esc((info.projects||[]).join(', ')||'-'))}
   ${line('Research papers',papers.map(r=>esc(r.title+' ('+r.status+')')).join('<br>')||'-')}
   ${line('Activities in period',Object.entries(acts).map(([k,n])=>esc(k)+' × '+n).join('<br>')||'-')}
+  ${line('Home / online work in period',rm.map(r=>esc(r.date+', '+r.type+', '+rmTime(r))+'<br><span class="small">'+esc(r.work)+'</span>').join('<br>')||'-')}
   ${line('Field work in period',fw.map(r=>esc(r.date+', '+r.place)+' ('+t12(r.tin)+' – '+t12(r.tout)+')').join('<br>')||'-')}
   ${line('First and last visit',all.length?esc(all[0]+' and '+all[all.length-1]):'-')}</dl>`;
 }
@@ -4776,10 +4790,10 @@ $('#siCard').addEventListener('click',e=>{
 });
 $('#siCsv').onclick=()=>{
  if(!IS_ADMIN)return;
- const list=siList(),lv=siLeaves();
- if(!list.length&&!lv.length)return alert('Nothing to export for this period.');
- download('COOPLab_Student_Times_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
-  [['Date','Student','ID','In','Out','Duration','Activity'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||''])]);
+ const list=siList(),lv=siLeaves(),rm=siRemote();
+ if(!list.length&&!lv.length&&!rm.length)return alert('Nothing to export for this period.');
+ download('COOPLab_Student_Lab_Records_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
+  [['Date','Student','ID','In','Out','Duration','Activity','Home / online time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',r.type,r.work,rmTime(r)])]);
 };
 (function(){const prev=render;render=function(){prev();renderStudentLog();};})();
 
@@ -4877,7 +4891,7 @@ function rmSection(day){
   (list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> – ${esc(r.type)}<br><small>${esc(rmTime(r))}</small><br><small>Work done: ${esc(r.work)}</small>${r.local?'<br><small>Saved on this device only</small>':''}</span><span><button class="btn-edit" type="button" data-rm-edit="${esc(String(r.id))}">Edit</button> <button class="btn-edit" type="button" data-rm-del="${esc(String(r.id))}">Remove</button></span></div>`).join('')
   ||'<p class="small" style="margin:0">No home or online work recorded.</p>');
 }
-function openRemote(day,old){
+function openRemote(day,old,sid){
  if(!IS_ADMIN||$('#rmBack'))return;
  const d=document.createElement('div');
  d.id='rmBack';d.className='ed-back open';
@@ -4894,6 +4908,7 @@ function openRemote(day,old){
   <div class="ed-actions"><button type="button" class="btn2" id="rmCancel">Cancel</button><button type="button" class="btn2 ed-save" id="rmSave">Save</button></div></div>`;
  document.body.appendChild(d);
  buildTP('rmIn');buildTP('rmOut');
+ if(sid)$('#rmSid').value=sid;
  if(old){$('#rmSid').value=old.sid;$('#rmType').value=old.type;$('#rmWork').value=old.work;set24('rmIn',old.tin);set24('rmOut',old.tout);}
  $('#rmDate').value=old?old.date:(day||todayStr());
  /* the research associate gets the task checklist instead of free text */
@@ -4941,7 +4956,10 @@ function openRemote(day,old){
 document.addEventListener('click',async e=>{
  if(!IS_ADMIN)return;
  const add=e.target.closest('[data-rm-day]');
- if(add)return openRemote(add.dataset.rmDay);
+ if(add){
+  const inLog=add.closest('#siCard');
+  return openRemote(inLog&&$('#siMode').value==='day'?$('#siDay').value:add.dataset.rmDay,null,inLog?$('#siStu').value:'');
+ }
  const b=e.target.closest('[data-rm-edit],[data-rm-del]');
  if(!b)return;
  const r=rmRows.find(x=>String(x.id)===(b.dataset.rmEdit||b.dataset.rmDel));
