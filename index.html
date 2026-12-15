@@ -1763,8 +1763,25 @@ function setMsg(t,k){
    :'var(--mute)';
 }
 
+/* ---------- separate Working Summary list for the research associate ---------- */
+const RA_ID='16207119';
+const RA_TASKS=['Server Data Monitoring','Student Research Guidance','Project Work','Project Meetings','Lab Meetings','Presentation Preparation','Lab Dashboard Review and Editing','Literature Review','Manuscript Preparation','Research Proposal Writing','GIS and Remote Sensing Analysis','Research Data Management','Training and Technical Support','Report Preparation','Institutional Visits and Outreach','Other Research-Related Work'];
+const STUDENT_TASKS_HTML=$('#workingSummary').innerHTML;
+let raListShown=false;
+function setSummaryList(id){
+ const ra=id===RA_ID;
+ if(ra===raListShown)return;
+ raListShown=ra;
+ $('#workingSummary').innerHTML=ra
+  ?RA_TASKS.map(t=>`<option value="${t}">${t}</option>`).join('')
+  :STUDENT_TASKS_HTML;
+}
+/* RA summaries appear in shared reports only for a signed-in admin */
+const summaryVisible=sid=>String(sid)!=='18207059'&&(IS_ADMIN||String(sid)!==RA_ID);
+
 $('#sid').oninput=async()=>{
  const id=$('#sid').value.trim();
+ setSummaryList(id);
  const w=$('#who');
  if(!STUDENTS[id]&&id.length>=8)await ensureStudent(id);
  if($('#sid').value.trim()!==id)return;
@@ -1890,7 +1907,6 @@ $('#bin').onclick=async()=>{
 
 const SUMMARY_EXEMPT_IDS=
  new Set([
-  '16207119',
   '18207059'
  ]);
 
@@ -2439,11 +2455,6 @@ function renderLabActivities(){
 
  const t=todayStr();
 
- const exempt=
-  new Set([
-   '16207119',
-   '18207059'
-  ]);
 
  const a=
   rows
@@ -2452,7 +2463,7 @@ function renderLabActivities(){
     r.date===t &&
     r.tout &&
     r.working_summary &&
-    !exempt.has(r.sid)
+    summaryVisible(r.sid)
   )
   .sort(
    (x,y)=>
@@ -2742,11 +2753,6 @@ function renderDay(){
   return;
  }
 
- const exempt=
-  new Set([
-   '16207119',
-   '18207059'
-  ]);
 
  const dailyActivityRows=
   rows.filter(
@@ -2754,7 +2760,7 @@ function renderDay(){
     r.date===selDay &&
     r.tout &&
     r.working_summary &&
-    !exempt.has(r.sid)
+    summaryVisible(r.sid)
   );
 
  const summaryByEntry={};
@@ -3908,7 +3914,7 @@ function adminDayEditor(day){
   <label for="edDate">Date</label><input type="date" id="edDate">
   <label>Check-in time</label><div class="tp" id="edIn"></div>
   <label>Check-out time (leave blank if still in lab / not recorded)</label><div class="tp" id="edOut"></div>
-  <label for="edSum">Working summary (optional)</label><input type="text" id="edSum" maxlength="300">
+  <label for="edSum">Working summary (optional)</label><input type="text" id="edSum" maxlength="1500">
   <div class="ed-msg" id="edMsg" role="status" aria-live="polite"></div>
   <div class="ed-actions">
    <button class="btn2 ed-save" type="button" id="edSave">Save</button>
