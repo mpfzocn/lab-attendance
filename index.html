@@ -934,11 +934,12 @@ No working summaries submitted yet today.
  <div data-si="month"><label for="siMonth">Month</label><input type="month" id="siMonth"></div>
  <div><label for="siStu">Student</label><select id="siStu"></select></div>
 </div>
+<div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button></div>
 <div id="siProfile" tabindex="-1" hidden></div>
 <div class="lh"><p class="sub" style="margin:0" id="siSum" aria-live="polite"></p>
  <button type="button" class="btn2" id="siCsv">Export this view as CSV</button></div>
 <div class="sc"><table>
-<thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th></tr></thead>
+<thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th><th>Edit</th></tr></thead>
 <tbody id="siTb"></tbody>
 </table></div>
 <div class="empty" id="siEmpty" hidden>No entries in this period. Choose another date or “All records”.</div>
@@ -2675,6 +2676,7 @@ function renderCal(){
      :''
     }
     ${sf?`<span class="cs">${sf} staff</span>`:''}
+    ${IS_ADMIN&&lvOn(ds).length?`<span class="cs">${lvOn(ds).length} leave</span>`:''}
 
    </button>`;
  }
@@ -3570,6 +3572,7 @@ function enableAdmin(){
     renderVisits();
     renderFieldWork();
     updateMobileDashboard();
+    loadLeave().then(render);
 }
 $('#vsLogin').onclick=openLogin;
 sessionStorage.removeItem('cooplab_admin');
@@ -3899,8 +3902,10 @@ function adminDayEditor(day){
  const list=rows.filter(r=>r.date===day).sort((a,b)=>a.tin.localeCompare(b.tin));
  return `<div class="day-edit-box" data-html2canvas-ignore="true">
   <h4>Admin: edit check-in / check-out times for this day</h4>`+
-  (list.length?list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> &nbsp; In ${t12(r.tin)} &ndash; Out ${r.tout?t12(r.tout):'not recorded'}</span><button class="btn-edit" type="button" data-edit="${esc(String(r.id))}">Edit</button></div>`).join(''):'<p class="small" style="margin:0 0 8px">No entries yet for this day.</p>')+
-  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button></div></div>`;
+  (list.length?list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> &nbsp; In ${t12(r.tin)} &ndash; Out ${r.tout?t12(r.tout):'not recorded'}${r.working_summary?`<br><small>Work done: ${esc(r.working_summary)}</small>`:''}</span><button class="btn-edit" type="button" data-edit="${esc(String(r.id))}">Edit</button></div>`).join(''):'<p class="small" style="margin:0 0 8px">No entries yet for this day.</p>')+
+  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button> <button class="btn2" type="button" data-leave-day="${day}">+ Mark leave</button></div>`+
+  `<h4 style="margin-top:14px">On leave (${lvOn(day).length})</h4>`+
+  (lvOn(day).map(l=>`<div class="day-edit-row"><span><b>${esc(nm(l.sid))}</b>${l.note?' &ndash; '+esc(l.note):''}</span><button class="btn-edit" type="button" data-leave-del="${esc(String(l.id))}">Remove</button></div>`).join('')||'<p class="small" style="margin:0">Nobody is marked on leave.</p>')+`</div>`;
 }
 
 (function(){
@@ -3915,6 +3920,7 @@ function adminDayEditor(day){
   <label>Check-in time</label><div class="tp" id="edIn"></div>
   <label>Check-out time (leave blank if still in lab / not recorded)</label><div class="tp" id="edOut"></div>
   <label for="edSum">Working summary (optional)</label><input type="text" id="edSum" maxlength="1500">
+  <div class="vs-pick" id="edTasks" role="group" aria-label="Work done" hidden></div>
   <div class="ed-msg" id="edMsg" role="status" aria-live="polite"></div>
   <div class="ed-actions">
    <button class="btn2 ed-save" type="button" id="edSave">Save</button>
@@ -3927,18 +3933,29 @@ function adminDayEditor(day){
  let cur=null;
  const msg=(t,k)=>{const m=$('#edMsg');m.textContent=t;m.style.color=k==='ok'?'var(--green)':k==='bad'?'var(--bad)':'var(--mute)';};
  const close=()=>{back.classList.remove('open');cur=null;};
- function openEd(row,defDate){
+ function showSummary(){
+  const ra=$('#edSid').value===RA_ID;
+  $('#edSum').hidden=ra;$('#edTasks').hidden=!ra;
+  $('label[for="edSum"]').textContent=ra?'Work done (tick all that apply)':'Working summary (optional)';
+  if(!ra)return;
+  const done=$('#edSum').value.split(';').map(v=>v.trim()).filter(Boolean);
+  $('#edTasks').innerHTML=[...new Set([...RA_TASKS,...done])].map(t=>`<label><input type="checkbox" value="${esc(t)}" ${done.includes(t)?'checked':''}><span>${esc(t)}</span></label>`).join('');
+ }
+ $('#edSid').onchange=()=>{$('#edSum').value=cur&&String(cur.sid)===$('#edSid').value?(cur.working_summary||''):'';showSummary();};
+ $('#edTasks').onchange=()=>{$('#edSum').value=[...$('#edTasks').querySelectorAll('input:checked')].map(c=>c.value).join('; ');};
+ function openEd(row,defDate,defSid){
   if(!IS_ADMIN)return;
   cur=row||null;
   const ids=Object.keys(STUDENTS).sort();
   $('#edSid').innerHTML=ids.map(id=>`<option value="${esc(id)}">${esc(id)} — ${esc(STUDENTS[id])}</option>`).join('');
   $('#edTitle').textContent=row?'Edit entry':'Add entry';
   $('#edSub').textContent=row?'Changes are saved for everyone and update all reports.':'Add a missing check-in / check-out.';
-  $('#edSid').value=row?String(row.sid):ids[0];
+  $('#edSid').value=row?String(row.sid):(defSid||ids[0]);
   $('#edDate').value=row?row.date:(defDate||todayStr());
   set24('edIn',row?row.tin:'');
   set24('edOut',row&&row.tout?row.tout:'');
   $('#edSum').value=row?(row.working_summary||''):'';
+  showSummary();
   $('#edDel').hidden=!row;
   msg('','');
   back.classList.add('open');
@@ -4000,7 +4017,7 @@ function adminDayEditor(day){
   const eb=e.target.closest('[data-edit]');
   if(eb){const r=rows.find(x=>String(x.id)===eb.getAttribute('data-edit'));if(r)openEd(r);return;}
   const ab=e.target.closest('[data-add-day]');
-  if(ab)openEd(null,ab.getAttribute('data-add-day'));
+  if(ab)openEd(null,ab.getAttribute('data-add-day'),ab.closest('#siCard')?$('#siStu').value:'');
  });
 })();
 
@@ -4709,18 +4726,21 @@ function renderStudentLog(){
   sel.innerHTML='<option value="">All students</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('');
   sel.value=cur;
  }
- const list=siList(),id=sel.value,p=siPeriod();
+ const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves();
  const mins=list.reduce((t,r)=>t+durMin(r),0),days=new Set(list.map(r=>r.date)).size;
- $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total.`;
- $('#siEmpty').hidden=list.length>0;
- $('#siTb').innerHTML=list.map(r=>`<tr>
+ $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s).`;
+ $('#siEmpty').hidden=list.length+lv.length>0;
+ $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''}))]
+  .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
+  .map(r=>`<tr>
   <td data-l="Date">${esc(r.date)}</td>
   <td data-l="Student">${siLink(r.sid,nm(r.sid))}</td>
   <td data-l="ID">${siLink(r.sid,r.sid)}</td>
-  <td data-l="In">${t12(r.tin)}</td>
-  <td data-l="Out">${siOut(r)}</td>
-  <td data-l="Duration"><span class="dur">${fmt(durMin(r))}</span></td>
-  <td data-l="Activity" class="small">${esc(r.working_summary||'-')}</td></tr>`).join('');
+  <td data-l="In">${r.leave?'-':t12(r.tin)}</td>
+  <td data-l="Out">${r.leave?'-':siOut(r)}</td>
+  <td data-l="Duration">${r.leave?'<span class="dur warn">On leave</span>':`<span class="dur">${fmt(durMin(r))}</span>`}</td>
+  <td data-l="Activity" class="small">${esc((r.leave?r.note:r.working_summary)||'-')}</td>
+  <td data-l="Edit">${r.leave?`<button type="button" class="btn-edit" data-leave-del="${esc(String(r.id))}">Remove</button>`:`<button type="button" class="btn-edit" data-edit="${esc(String(r.id))}">Edit</button>`}</td></tr>`).join('');
  const box=$('#siProfile');
  box.hidden=!id;
  if(!id)return;
@@ -4733,7 +4753,7 @@ function renderStudentLog(){
  const line=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  box.innerHTML=`<div class="si-head"><div><h3>${esc(nm(id))}</h3><span class="small">ID ${esc(id)}</span></div>
    <button type="button" class="btn2" data-stu="">Back to all students</button></div>
-  <div class="si-stats">${[['Days present',days],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
   <dl>${line('Session',esc(info.session||'-'))}${line('Email',esc(info.email||'-'))}${line('Mobile',esc(info.mobile||'-'))}
   ${line('Projects',esc((info.projects||[]).join(', ')||'-'))}
   ${line('Research papers',papers.map(r=>esc(r.title+' ('+r.status+')')).join('<br>')||'-')}
@@ -4753,12 +4773,82 @@ $('#siCard').addEventListener('click',e=>{
 });
 $('#siCsv').onclick=()=>{
  if(!IS_ADMIN)return;
- const list=siList();
- if(!list.length)return alert('No entries to export for this period.');
+ const list=siList(),lv=siLeaves();
+ if(!list.length&&!lv.length)return alert('Nothing to export for this period.');
  download('COOPLab_Student_Times_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
-  [['Date','Student','ID','In','Out','Duration','Activity'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||''])]);
+  [['Date','Student','ID','In','Out','Duration','Activity'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||''])]);
 };
 (function(){const prev=render;render=function(){prev();renderStudentLog();};})();
+
+/* ---------- student leave (admin only) ---------- */
+const LV_LS='cooplab_leave_v1';
+var lvRows=[]; /* var: the calendar may read this early */
+const lvOn=date=>(lvRows||[]).filter(l=>l.date===date);
+function siLeaves(){
+ const p=siPeriod(),id=$('#siStu').value;
+ return lvRows.filter(l=>siIn(l.date,p)&&(!id||l.sid===id));
+}
+const lvLocal=()=>{try{return JSON.parse(localStorage.getItem(LV_LS))||[];}catch(e){return [];}};
+async function loadLeave(){
+ let cloud=[];
+ if(CLOUD&&sb){
+  try{
+   const {data,error}=await sb.from('student_leave').select('id,student_id,date,note').order('date',{ascending:false});
+   if(error)throw error;
+   cloud=data.map(e=>({id:e.id,sid:e.student_id,date:e.date,note:e.note||''}));
+  }catch(e){console.warn('Could not load student_leave table',e);}
+ }
+ lvRows=cloud.concat(lvLocal().map(l=>({...l,local:true})));
+}
+function openLeave(day,sid){
+ if(!IS_ADMIN||$('#lvBack'))return;
+ const d=document.createElement('div');
+ d.id='lvBack';d.className='ed-back open';
+ d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="lvTitle"><h3 id="lvTitle">Mark leave</h3>
+  <label for="lvSid">Student</label><select id="lvSid">${Object.keys(STUDENTS).sort((a,b)=>nm(a).localeCompare(nm(b))).map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('')}</select>
+  <label for="lvDate">Date</label><input type="date" id="lvDate">
+  <label for="lvNote">Note (optional)</label><input type="text" id="lvNote" maxlength="200">
+  <div class="ed-msg" id="lvMsg" role="status"></div>
+  <div class="ed-actions"><button type="button" class="btn2" id="lvCancel">Cancel</button><button type="button" class="btn2 ed-save" id="lvSave">Save leave</button></div></div>`;
+ document.body.appendChild(d);
+ if(sid)$('#lvSid').value=sid;
+ $('#lvDate').value=day||todayStr();
+ $('#lvCancel').onclick=()=>d.remove();
+ $('#lvSave').onclick=async()=>{
+  const v={student_id:$('#lvSid').value,date:$('#lvDate').value,note:$('#lvNote').value.trim()};
+  const say=t=>{$('#lvMsg').textContent=t;$('#lvMsg').style.color='var(--bad)';};
+  if(!v.date)return say('Choose a date.');
+  if(lvOn(v.date).some(l=>l.sid===v.student_id))return say('Leave is already marked for this student on this date.');
+  if(rows.some(r=>String(r.sid)===v.student_id&&r.date===v.date)&&!confirm('This student has a lab entry on this date. Mark leave anyway?'))return;
+  $('#lvSave').disabled=true;
+  try{
+   if(!CLOUD||!sb)throw new Error('offline');
+   const {error}=await sb.from('student_leave').insert([v]);
+   if(error)throw error;
+  }catch(e){
+   console.warn('Leave saved locally',e);
+   try{localStorage.setItem(LV_LS,JSON.stringify([...lvLocal(),{id:'L'+Date.now(),sid:v.student_id,date:v.date,note:v.note}]));}
+   catch(err){$('#lvSave').disabled=false;return say('Could not save.');}
+   alert('Saved on this device only. Run leave_setup.sql in Supabase to share leave records.');
+  }
+  d.remove();await loadLeave();render();
+ };
+}
+document.addEventListener('click',async e=>{
+ if(!IS_ADMIN)return;
+ const add=e.target.closest('[data-leave-day]');
+ if(add)return openLeave(add.dataset.leaveDay||($('#siMode').value==='day'&&add.closest('#siCard')?$('#siDay').value:''),add.closest('#siCard')?$('#siStu').value:'');
+ const del=e.target.closest('[data-leave-del]');
+ if(!del)return;
+ const l=lvRows.find(x=>String(x.id)===del.dataset.leaveDel);
+ if(!l||!confirm('Remove leave for '+nm(l.sid)+' on '+l.date+'?'))return;
+ if(l.local)localStorage.setItem(LV_LS,JSON.stringify(lvLocal().filter(x=>String(x.id)!==String(l.id))));
+ else{
+  const {data,error}=await sb.from('student_leave').delete().eq('id',l.id).select();
+  if(error||!data.length)return alert('Not removed. Check leave_setup.sql and your connection.');
+ }
+ await loadLeave();render();
+});
 
 /* ---------- start ---------- */
 
