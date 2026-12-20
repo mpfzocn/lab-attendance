@@ -450,6 +450,8 @@ body.is-admin .edit-col{display:table-cell}
 .fw-who.ok{color:var(--green)}.fw-who.bad{color:var(--bad)}
 .fw-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #fwMsg{min-height:22px;margin-top:8px;font-size:14px}
+.fw-map{color:var(--teal-d);text-decoration:none;font-weight:500}
+.fw-map:hover{text-decoration:underline}
 #fwSave{width:100%;margin-top:16px;background:var(--teal)}
 #fwSave:hover{background:var(--teal-d)}
 .fw-recent{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
@@ -4035,6 +4037,21 @@ function adminDayEditor(day){
 
 /* ===== Field Work tab (home) ===== */
 const FW_LS='sodic_fieldwork_v1';
+/* Map locations: known field sites use their saved Google Maps link; any other place falls back to a Google Maps search */
+const FW_PLACE_MAPS=[
+ {match:/rashmonir/i,url:'https://maps.app.goo.gl/GGGJtxDBaxrX7Vzv5'}
+];
+function fwMapUrl(place){
+ const p=String(place||'').trim();
+ if(!p)return '';
+ const k=FW_PLACE_MAPS.find(m=>m.match.test(p));
+ return k?k.url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p);
+}
+function fwPlaceHtml(place){
+ const u=fwMapUrl(place);
+ if(!u)return esc(place||'');
+ return '<a class="fw-map" href="'+u+'" target="_blank" rel="noopener noreferrer" title="Open location in Google Maps">📍 '+esc(place)+'</a>';
+}
 const FW_ACTIVITY='Data collection';
 let fwRows=[];
 let fwPhotoData='';
@@ -4104,11 +4121,11 @@ function renderFieldWork(){
  el.innerHTML=list.length
   ?list.map(r=>`<div class="vs-row"><div class="vs-info">
     <b>${esc(nm(r.sid))}</b>
-    <small>${esc(r.place)}</small>
+    <small>${fwPlaceHtml(r.place)}</small>
     <small>${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))})</small>
     <small>${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
     ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
-    ${IS_ADMIN?`<div class="rs-actions"><button type="button" class="btn2" data-fw-edit="${esc(String(r.id))}">Edit</button></div>`:''}
+    ${IS_ADMIN?`<div class="rs-actions"><button type="button" class="btn2" data-fw-edit="${esc(String(r.id))}">Edit</button><button type="button" class="btn2" data-fw-del="${esc(String(r.id))}">Delete</button></div>`:''}
    </div>${vsFrame(r.photo)}</div>`).join('')
   :'<div class="empty-note">No field work entries yet.</div>';
  renderFieldWorkReport();
@@ -4127,7 +4144,7 @@ function renderFieldWorkReport(){
  tb.innerHTML=list.map(r=>`<tr>
   <td data-l="Date">${esc(r.date)}</td>
   <td data-l="Student"><b>${esc(nm(r.sid))}</b>${IS_ADMIN?`<div class="small">${esc(r.sid)}</div>`:''}</td>
-  <td data-l="Place">${esc(r.place)}</td>
+  <td data-l="Place">${fwPlaceHtml(r.place)}</td>
   <td data-l="In">${t12(r.tin)}</td>
   <td data-l="Out">${t12(r.tout)}</td>
   <td data-l="Duration"><span class="dur">${fmt(diff(r.tin,r.tout))}</span></td>
@@ -4766,7 +4783,7 @@ const siFieldRow=r=>`<tr>
   <td data-l="In">${t12(r.tin)}</td>
   <td data-l="Out">${t12(r.tout)}</td>
   <td data-l="Duration"><span class="dur">Field work</span><div class="small">${fmt(diff(r.tin,r.tout))}</div></td>
-  <td data-l="Activity" class="small">${esc(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
+  <td data-l="Activity" class="small">${fwPlaceHtml(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
   <td data-l="Edit"><button type="button" class="btn-edit" data-fw-edit="${esc(String(r.id))}">Edit</button></td></tr>`;
 const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
 function renderStudentLog(){
@@ -5068,7 +5085,28 @@ function openFieldEdit(r){
   d.remove();await loadFieldWork();render();
  };
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
+ const del=e.target.closest('[data-fw-del]');
+ if(del){
+  if(!IS_ADMIN)return;
+  const r=fwRows.find(x=>String(x.id)===del.dataset.fwDel);
+  if(!r)return;
+  if(!confirm('Delete this field work entry for '+nm(r.sid)+' on '+r.date+'?'))return;
+  try{
+   if(r.local){
+    localStorage.setItem(FW_LS,JSON.stringify(JSON.parse(localStorage.getItem(FW_LS)||'[]').filter(x=>String(x.id)!==String(r.id))));
+   }else{
+    const {data,error}=await sb.from('field_work').delete().eq('id',r.id).select('id');
+    if(error)throw error;
+    if(!data.length)throw new Error('No row deleted');
+   }
+  }catch(err){
+   console.warn('Field work not deleted',err);
+   return alert('Not deleted. Check your connection and the Supabase delete policy for the field_work table.');
+  }
+  await loadFieldWork();render();
+  return;
+ }
  const b=e.target.closest('[data-fw-edit]');
  if(!b||!IS_ADMIN)return;
  const r=fwRows.find(x=>String(x.id)===b.dataset.fwEdit);
