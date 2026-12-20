@@ -224,6 +224,7 @@ h1{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:clamp(19px,3vw,24p
 .activity-row b{display:block;font-size:13px;color:var(--ink);font-weight:600}
 .activity-row small{display:block;font-size:11px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
 .empty-note{font-size:13px;color:var(--mute);padding:8px 0}
+.loc-link{text-decoration:none;width:100%;box-sizing:border-box}
 .quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .quick-link{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid var(--line);border-radius:11px;padding:11px;background:#fff;color:var(--navy);font:600 13px 'IBM Plex Sans',sans-serif;min-height:50px;cursor:pointer}
 .quick-link span:first-child{width:30px;height:30px;display:grid;place-items:center;background:var(--tint);border-radius:9px;color:var(--teal-d);font-size:15px;flex:none}
@@ -450,8 +451,6 @@ body.is-admin .edit-col{display:table-cell}
 .fw-who.ok{color:var(--green)}.fw-who.bad{color:var(--bad)}
 .fw-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #fwMsg{min-height:22px;margin-top:8px;font-size:14px}
-.fw-map{color:var(--teal-d);text-decoration:none;font-weight:500}
-.fw-map:hover{text-decoration:underline}
 #fwSave{width:100%;margin-top:16px;background:var(--teal)}
 #fwSave:hover{background:var(--teal-d)}
 .fw-recent{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
@@ -590,6 +589,10 @@ body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
  <section class="dash-section activity-section">
   <div class="dash-section-head"><h3>Recent check-ins</h3><button class="dash-link" type="button" data-go="more">View reports →</button></div>
   <div id="dashRecentActivity" class="activity-list"><div class="empty-note">Loading attendance activity…</div></div>
+ </section>
+ <section class="dash-section loc-section" aria-label="SODIC-CU location">
+  <div class="dash-section-head"><h3>SODIC-CU location</h3></div>
+  <a class="quick-link loc-link" href="https://maps.app.goo.gl/GGGJtxDBaxrX7Vzv5" target="_blank" rel="noopener noreferrer"><span>📍</span>Open SODIC-CU on Google Maps</a>
  </section>
  <section class="dash-section quick-section">
   <div class="dash-section-head"><h3>Quick access</h3></div>
@@ -4037,21 +4040,6 @@ function adminDayEditor(day){
 
 /* ===== Field Work tab (home) ===== */
 const FW_LS='sodic_fieldwork_v1';
-/* Map locations: known field sites use their saved Google Maps link; any other place falls back to a Google Maps search */
-const FW_PLACE_MAPS=[
- {match:/rashmonir/i,url:'https://maps.app.goo.gl/GGGJtxDBaxrX7Vzv5'}
-];
-function fwMapUrl(place){
- const p=String(place||'').trim();
- if(!p)return '';
- const k=FW_PLACE_MAPS.find(m=>m.match.test(p));
- return k?k.url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p);
-}
-function fwPlaceHtml(place){
- const u=fwMapUrl(place);
- if(!u)return esc(place||'');
- return '<a class="fw-map" href="'+u+'" target="_blank" rel="noopener noreferrer" title="Open location in Google Maps">📍 '+esc(place)+'</a>';
-}
 const FW_ACTIVITY='Data collection';
 let fwRows=[];
 let fwPhotoData='';
@@ -4121,7 +4109,7 @@ function renderFieldWork(){
  el.innerHTML=list.length
   ?list.map(r=>`<div class="vs-row"><div class="vs-info">
     <b>${esc(nm(r.sid))}</b>
-    <small>${fwPlaceHtml(r.place)}</small>
+    <small>${esc(r.place)}</small>
     <small>${esc(r.date)} · ${t12(r.tin)} – ${t12(r.tout)} (${fmt(diff(r.tin,r.tout))})</small>
     <small>${esc(r.activity||FW_ACTIVITY)}${r.local?' · saved on this device only':''}</small>
     ${r.remarks?`<small>${esc(r.remarks)}</small>`:''}
@@ -4144,7 +4132,7 @@ function renderFieldWorkReport(){
  tb.innerHTML=list.map(r=>`<tr>
   <td data-l="Date">${esc(r.date)}</td>
   <td data-l="Student"><b>${esc(nm(r.sid))}</b>${IS_ADMIN?`<div class="small">${esc(r.sid)}</div>`:''}</td>
-  <td data-l="Place">${fwPlaceHtml(r.place)}</td>
+  <td data-l="Place">${esc(r.place)}</td>
   <td data-l="In">${t12(r.tin)}</td>
   <td data-l="Out">${t12(r.tout)}</td>
   <td data-l="Duration"><span class="dur">${fmt(diff(r.tin,r.tout))}</span></td>
@@ -4783,7 +4771,7 @@ const siFieldRow=r=>`<tr>
   <td data-l="In">${t12(r.tin)}</td>
   <td data-l="Out">${t12(r.tout)}</td>
   <td data-l="Duration"><span class="dur">Field work</span><div class="small">${fmt(diff(r.tin,r.tout))}</div></td>
-  <td data-l="Activity" class="small">${fwPlaceHtml(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
+  <td data-l="Activity" class="small">${esc(r.place)}<br>${esc(r.activity||'')}${r.remarks?'<br>'+esc(r.remarks):''}${/^data:image\//.test(r.photo||'')?`<br><img src="${esc(r.photo)}" alt="Field work photo" loading="lazy" style="width:120px;border-radius:6px;margin-top:6px">`:''}</td>
   <td data-l="Edit"><button type="button" class="btn-edit" data-fw-edit="${esc(String(r.id))}">Edit</button></td></tr>`;
 const siOut=r=>r.tout?t12(r.tout):(r.date===todayStr()?'Still in lab':'Not recorded');
 function renderStudentLog(){
