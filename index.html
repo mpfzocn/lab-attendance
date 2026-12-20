@@ -322,6 +322,20 @@ body[data-view="home"] #mobileDashboard{display:grid}
  .metric-card strong{font-size:25px}
  .quick-links{gap:8px}
 }
+
+/* Compact overview metrics + embedded map */
+.dash-metrics .metric-card{padding:10px 12px}
+.dash-metrics .metric-card strong{font-size:23px;margin-top:6px}
+.dash-metrics .metric-icon{width:26px;height:26px;font-size:14px}
+.map-frame{position:relative;width:100%;height:260px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--tint)}
+.map-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.loc-open{text-decoration:none;display:inline-flex;align-items:center}
+@media(min-width:760px){
+ .dash-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .dash-section.loc-section{grid-column:1/-1}
+ .map-frame{height:300px}
+}
+@media(max-width:560px){.map-frame{height:220px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 
@@ -582,6 +596,7 @@ body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
   <div class="metric-card"><div class="metric-top"><span>Active researchers</span><span class="metric-icon">♙</span></div><strong id="dashResearchers">—</strong><small>Listed student profiles</small></div>
   <div class="metric-card"><div class="metric-top"><span>Research papers</span><span class="metric-icon">▤</span></div><strong id="dashProjects">—</strong><small>Term and thesis papers</small></div>
  </div>
+
  <section class="dash-section chart-section">
   <div class="dash-section-head"><h3>Attendance · Last 7 days</h3><button class="dash-link" type="button" data-go="more">Reports →</button></div>
   <div id="dashAttendanceChart" class="att-bars" aria-label="Attendance by day for the last seven days"></div>
@@ -591,8 +606,10 @@ body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
   <div id="dashRecentActivity" class="activity-list"><div class="empty-note">Loading attendance activity…</div></div>
  </section>
  <section class="dash-section loc-section" aria-label="SODIC-CU location">
-  <div class="dash-section-head"><h3>SODIC-CU location</h3></div>
-  <a class="quick-link loc-link" href="https://maps.app.goo.gl/GGGJtxDBaxrX7Vzv5" target="_blank" rel="noopener noreferrer"><span>📍</span>Open SODIC-CU on Google Maps</a>
+  <div class="dash-section-head"><h3>SODIC-CU location</h3><a class="dash-link loc-open" href="https://maps.app.goo.gl/GGGJtxDBaxrX7Vzv5" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></div>
+  <div class="map-frame">
+   <iframe title="SODIC-CU location map" src="https://www.google.com/maps?q=SODIC-CU%2C%20University%20of%20Chittagong%2C%20Chattogram&amp;z=16&amp;output=embed" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+  </div>
  </section>
  <section class="dash-section quick-section">
   <div class="dash-section-head"><h3>Quick access</h3></div>
