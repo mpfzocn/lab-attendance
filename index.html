@@ -260,7 +260,7 @@ h1{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:clamp(19px,3vw,24p
 .detail-item{padding:11px;border-radius:10px;background:#f6f9fa}
 .detail-item b{display:block;font-size:12px;color:var(--navy);margin-bottom:3px}
 .detail-item p{font-size:12px;color:var(--mute);margin:0}
-.mobile-bottom-nav{position:fixed;z-index:1000;bottom:0;left:0;right:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;backdrop-filter:blur(14px)}
+.mobile-bottom-nav{position:fixed;z-index:1000;bottom:0;left:0;right:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;backdrop-filter:blur(14px)}
 .nav-tab{border:0;background:transparent;color:#667783;min-width:0;min-height:49px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 10px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:4px 1px}
 .nav-tab .nav-icon{font-size:19px;line-height:1.1}
 .nav-tab.active{color:var(--teal-d);background:#e8f5f3;font-weight:700}
@@ -1345,7 +1345,6 @@ Coastal Ocean Observation &amp; Prediction Lab (COOPLab), Department of Oceanogr
 
 <nav class="mobile-bottom-nav" aria-label="Main navigation">
  <button class="nav-tab active" type="button" data-go="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
- <button class="nav-tab" type="button" data-go="attendance"><span class="nav-icon">◷</span><span>Attendance</span></button>
  <button class="nav-tab" type="button" data-go="researchers"><span class="nav-icon">♙</span><span>Researchers</span></button>
  <button class="nav-tab" type="button" data-go="research"><span class="nav-icon">▤</span><span>Research</span></button>
  <button class="nav-tab" type="button" data-go="more"><span class="nav-icon">☰</span><span>More</span></button>
@@ -1603,13 +1602,21 @@ const persist=()=>{
  }
 };
 
+/* show older research associate records under the new task names */
+function raRename(sid,text){
+ if(String(sid)!=='16207119')return text;
+ return String(text||'').split(/([;\n])/).map(p=>p
+  .replace(/^(\s*)Project Works?(\s*)$/,'$1Satcom Assigned Tasks$2')
+  .replace(/^(\s*)Project Meetings?(\s*)$/,'$1Satcom Meeting$2')).join('');
+}
+
 async function loadRows(){
 
  await loadStudents();
 
  if(!CLOUD || !sb){
   try{
-   rows=JSON.parse(localStorage.getItem(LS))||[];
+   rows=(JSON.parse(localStorage.getItem(LS))||[]).map(r=>({...r,working_summary:raRename(r.sid,r.working_summary)}));
   }catch(e){
    rows=[];
   }
@@ -1638,7 +1645,7 @@ async function loadRows(){
    date:e.date,
    tin:String(e.time_in).slice(0,5),
    tout:e.time_out?String(e.time_out).slice(0,5):null,
-   working_summary:e.working_summary||''
+   working_summary:raRename(e.student_id,e.working_summary||'')
   }));
   window.__sodicLastCloudLoadOK=true;
 
@@ -1811,7 +1818,7 @@ function setMsg(t,k){
 
 /* ---------- separate Working Summary list for the research associate ---------- */
 const RA_ID='16207119';
-const RA_TASKS=['Server Data Monitoring','Student Research Guidance','Project Work','Project Meetings','Lab Meetings','Presentation Preparation','Lab Dashboard Review and Editing','Literature Review','Manuscript Preparation','Research Proposal Writing','GIS and Remote Sensing Analysis','Research Data Management','Training and Technical Support','Report Preparation','Institutional Visits and Outreach','Other Research-Related Work'];
+const RA_TASKS=['Server Data Monitoring','Student Research Guidance','Supervisor-Assigned Tasks','Satcom Assigned Tasks','Satcom Meeting','Lab Meetings','Presentation Preparation','Lab Dashboard Review and Editing','Literature Review','Manuscript Preparation','Research Proposal Writing','GIS and Remote Sensing Analysis','Research Data Management','Training and Technical Support','Report Preparation','Institutional Visits and Outreach','Other Research-Related Work'];
 const STUDENT_TASKS_HTML=$('#workingSummary').innerHTML;
 let raListShown=false;
 function setSummaryList(id){
@@ -1838,7 +1845,7 @@ $('#sid').oninput=async()=>{
   const status=open
    ?'Currently in lab since '+t12(open.tin)
    :(todays.length?'Not currently in lab':'Not checked in today');
-  w.innerHTML='<strong>✓ '+esc(STUDENTS[id])+'</strong><br><span style="font-weight:500;font-size:13px">'+esc(status)+' · Today: '+esc(fmt(total))+'</span>';
+  w.innerHTML='<span style="display:block;font-weight:600">Assalamu Alaikum wa Rahmatullahi wa Barakatuh</span><strong>✓ '+esc(STUDENTS[id])+'</strong><br><span style="font-weight:500;font-size:13px">'+esc(status)+' · Today: '+esc(fmt(total))+'</span>';
   w.className='ok';
  }
  else if(id.length>=8){
@@ -4958,7 +4965,7 @@ async function loadRemote(){
    cloud=data.map(e=>({id:e.id,sid:e.student_id,date:e.date,type:e.work_type,tin:String(e.time_in||'').slice(0,5),tout:String(e.time_out||'').slice(0,5),work:e.work_done||''}));
   }catch(e){console.warn('Could not load student_remote table',e);}
  }
- rmRows=cloud.concat(rmLocal().map(r=>({...r,local:true})));
+ rmRows=cloud.concat(rmLocal().map(r=>({...r,local:true}))).map(r=>({...r,work:raRename(r.sid,r.work)}));
 }
 function rmSection(day){
  const list=rmOn(day);
