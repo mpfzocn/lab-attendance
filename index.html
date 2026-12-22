@@ -260,12 +260,12 @@ h1{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:clamp(19px,3vw,24p
 .detail-item{padding:11px;border-radius:10px;background:#f6f9fa}
 .detail-item b{display:block;font-size:12px;color:var(--navy);margin-bottom:3px}
 .detail-item p{font-size:12px;color:var(--mute);margin:0}
-.mobile-bottom-nav{position:fixed;z-index:1000;bottom:0;left:0;right:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;backdrop-filter:blur(14px)}
+.mobile-bottom-nav{position:fixed;z-index:1000;bottom:0;left:0;right:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;backdrop-filter:blur(14px)}
 .nav-tab{border:0;background:transparent;color:#667783;min-width:0;min-height:49px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 10px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:4px 1px}
 .nav-tab .nav-icon{font-size:19px;line-height:1.1}
 .nav-tab.active{color:var(--teal-d);background:#e8f5f3;font-weight:700}
-body[data-view="home"] main>:not(#mobileDashboard),body[data-view="attendance"] main>:not(#attendanceCard),body[data-view="researchers"] main>:not(#researcherView),body[data-view="research"] main>:not(#researchView),body[data-view="more"] main>:not(.view-more),body[data-view="staff"] main>:not(#staffView){display:none!important}
-body[data-view="home"] #mobileDashboard,body[data-view="attendance"] #attendanceCard,body[data-view="researchers"] #researcherView,body[data-view="research"] #researchView,body[data-view="more"] .view-more,body[data-view="staff"] #staffView{display:block}
+body[data-view="records"] main>:not(#recordsView),body[data-view="home"] main>:not(#mobileDashboard),body[data-view="attendance"] main>:not(#attendanceCard),body[data-view="researchers"] main>:not(#researcherView),body[data-view="research"] main>:not(#researchView),body[data-view="more"] main>:not(.view-more),body[data-view="staff"] main>:not(#staffView){display:none!important}
+body[data-view="home"] #mobileDashboard,body[data-view="attendance"] #attendanceCard,body[data-view="researchers"] #researcherView,body[data-view="research"] #researchView,body[data-view="more"] .view-more,body[data-view="staff"] #staffView,body[data-view="records"] #recordsView{display:block}
 body[data-view="home"] #mobileDashboard{display:grid}
 #attendanceCard{scroll-margin-top:10px}
 #attendanceCard .tp{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -765,8 +765,23 @@ body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
   <div id="saMsg" role="status" aria-live="polite" style="min-height:22px;margin-top:8px"></div>
   <h3 style="margin-top:10px">Today</h3>
   <div id="saToday"></div>
+  <h3 style="margin-top:18px">All staff records</h3>
+  <p class="sub">Every check in, check out and activity, newest first.</p>
+  <div id="saAll"></div>
+  <button class="btn2" id="saMore" type="button" hidden>Show older records</button>
  </div>
  <div class="student-researcher-grid" id="staffList"></div>
+</section>
+
+<section class="view-panel" id="recordsView" aria-label="Lab Records">
+ <div class="view-heading"><h2>Lab Records</h2><p>Check ins, check outs and activities of students and staff, newest first.</p></div>
+ <div class="card">
+  <label for="recWho" style="margin-top:0">Show</label><select id="recWho"><option value="">Students and staff</option><option value="Student">Students</option><option value="Staff">Staff</option><option value="Visit">SODIC-CU visits</option></select>
+  <label for="recFind">Search by name, date or activity</label><input id="recFind" type="search" autocomplete="off">
+  <p class="small" id="recCount" role="status"></p>
+  <div id="recList"></div>
+  <button class="btn2" id="recMore" type="button" hidden>Show older records</button>
+ </div>
 </section>
 
 <section class="view-panel" id="researchView" aria-label="Research">
@@ -1345,6 +1360,7 @@ Coastal Ocean Observation &amp; Prediction Lab (COOPLab), Department of Oceanogr
 
 <nav class="mobile-bottom-nav" aria-label="Main navigation">
  <button class="nav-tab active" type="button" data-go="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
+ <button class="nav-tab" type="button" data-go="records"><span class="nav-icon">◷</span><span>Lab Records</span></button>
  <button class="nav-tab" type="button" data-go="researchers"><span class="nav-icon">♙</span><span>Researchers</span></button>
  <button class="nav-tab" type="button" data-go="research"><span class="nav-icon">▤</span><span>Research</span></button>
  <button class="nav-tab" type="button" data-go="more"><span class="nav-icon">☰</span><span>More</span></button>
@@ -2264,6 +2280,7 @@ function drawBar(
 /* ---------- render ---------- */
 
 function render(){
+ renderRecords();
 
  const [y,m]=ym.split('-').map(Number);
 
@@ -3756,7 +3773,7 @@ $('#clr').onclick=()=>{
 
 /* ===== Mobile dashboard and navigation layer ===== */
 function setMobileView(view){
- const allowed=['home','attendance','researchers','research','more','staff'];
+ const allowed=['records','home','attendance','researchers','research','more','staff'];
  if(!allowed.includes(view))view='home';
  document.body.dataset.view=view;
  document.querySelectorAll('.nav-tab').forEach(b=>{
@@ -3773,7 +3790,7 @@ function setMobileView(view){
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setMobileView(b.dataset.go)));
 // Classify existing sections as the retained reports/admin workspace; nothing is deleted.
 const mainNode=document.querySelector('main');
-const mainAlwaysIds=new Set(['mobileDashboard','attendanceCard','researcherView','researchView','staffView']);
+const mainAlwaysIds=new Set(['recordsView','mobileDashboard','attendanceCard','researcherView','researchView','staffView']);
 Array.from(mainNode.children).forEach(el=>{if(!mainAlwaysIds.has(el.id))el.classList.add('view-more');});
 // Photos are matched to the student ID in each filename. Keep the image files
 // in the same folder as index.html. JPG and PNG formats are both supported.
@@ -4667,6 +4684,8 @@ function renderStaffAttendance(){
  if(typeof ym==='string'&&ym)renderCal();
  const today=saRows.filter(r=>r.date===todayStr()).sort((a,b)=>a.time_in.localeCompare(b.time_in));
  renderLiveStaff(today);
+ renderStaffAll();
+ renderRecords();
  $('#saToday').innerHTML=today.length?today.map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b>${saNote(r)}`,`In ${t12(r.time_in)}, Out ${saOutText(r)}`)).join(''):'<p class="small">No staff check-ins today.</p>';
  if(!IS_ADMIN)return;
  const list=saMonthRows();
@@ -5141,6 +5160,52 @@ document.addEventListener('click',async e=>{
  const r=fwRows.find(x=>String(x.id)===b.dataset.fwEdit);
  if(r)openFieldEdit(r);
 });
+
+/* ---------- lab records and full staff history ---------- */
+var recLimit=50,saLimit=30;
+function renderStaffAll(){
+ const list=saRows.slice().sort((a,b)=>(b.date+b.time_in).localeCompare(a.date+a.time_in));
+ $('#saAll').innerHTML=list.length?list.slice(0,saLimit).map(r=>saLine(`<b>${esc(saName(r.staff_id))}</b><br><span class="small">${esc(r.date)}: In ${t12(r.time_in)}, Out ${saOutText(r)}, Total ${saHours(r)}</span>${saNote(r)}`,IS_ADMIN?`<button class="btn2" type="button" data-sa-edit="${esc(r.id)}">Edit</button> <button class="btn2" type="button" data-sa-del="${esc(r.id)}">Delete</button>`:'')).join(''):'<p class="small">No staff records yet.</p>';
+ $('#saMore').hidden=list.length<=saLimit;
+}
+function recItems(){
+ const out=[];
+ const add=(group,date,time,name,detail,note)=>out.push({group,date:String(date||''),time:time||'',name,detail,note:note||''});
+ const span=(a,b,d)=>'In '+t12(a)+', Out '+(b?t12(b)+', Total '+fmt(diff(a,b)):(d===todayStr()?'still in':'not recorded'));
+ rows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),span(r.tin,r.tout,r.date),summaryVisible(r.sid)?r.working_summary:''));
+ saRows.forEach(r=>add('Staff',r.date,r.time_in,saName(r.staff_id),span(r.time_in,r.time_out,r.date),r.working_summary));
+ fwRows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),'Field work: '+span(r.tin,r.tout,r.date),[r.activity,r.place,r.remarks].filter(Boolean).join(', ')));
+ vsRows.forEach(r=>add('Visit',r.date,'',r.institute,(r.date>todayStr()?'Upcoming visit, ':'Visit, ')+r.count+' students','Coordinators: '+vsNames(r.coords)));
+ if(IS_ADMIN){
+  rmRows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),r.type+': '+rmTime(r),r.work));
+  lvRows.forEach(r=>add('Student',r.date,'',nm(r.sid),'On leave',r.note));
+ }
+ return out.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+}
+function renderRecords(){
+ if(document.body.dataset.view!=='records')return;
+ const who=$('#recWho').value,q=$('#recFind').value.trim().toLowerCase();
+ const list=recItems().filter(x=>(!who||x.group===who)&&(!q||[x.name,x.date,x.detail,x.note].join(' ').toLowerCase().includes(q)));
+ $('#recCount').textContent=list.length+' records';
+ $('#recList').innerHTML=list.length?list.slice(0,recLimit).map(x=>saLine(`<b>${esc(x.name)}</b> <span class="small">(${x.group})</span><br><span class="small">${esc(x.date)}: ${esc(x.detail)}</span>${x.note?`<div class="small" style="white-space:pre-wrap">${esc(x.note)}</div>`:''}`,'')).join(''):'<p class="small">No records match. Clear the search or choose another group.</p>';
+ $('#recMore').hidden=list.length<=recLimit;
+}
+document.querySelector('[data-go="records"]').addEventListener('click',async()=>{
+ renderRecords();
+ const jobs=[loadStaffAttendance(),loadStaff(),loadFieldWork(),loadVisits()];
+ if(IS_ADMIN)jobs.push(loadLeave(),loadRemote());
+ await Promise.allSettled(jobs);
+ renderRecords();
+});
+$('#recWho').onchange=$('#recFind').oninput=()=>{recLimit=50;renderRecords();};
+$('#recMore').onclick=()=>{recLimit+=50;renderRecords();};
+$('#saMore').onclick=()=>{saLimit+=30;renderStaffAll();};
+$('#saAll').onclick=async e=>{
+ const b=e.target.closest('button');if(!b||!IS_ADMIN)return;
+ if(b.dataset.saEdit)setMobileView('more');
+ await $('#saRows').onclick(e);
+ if(b.dataset.saEdit)setTimeout(()=>$('#staffReport').scrollIntoView({block:'start'}),400);
+};
 
 /* ---------- start ---------- */
 
