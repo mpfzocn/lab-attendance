@@ -994,7 +994,7 @@ No working summaries submitted yet today.
  <div data-si="month"><label for="siMonth">Month</label><input type="month" id="siMonth"></div>
  <div><label for="siStu">Student</label><select id="siStu"></select></div>
 </div>
-<div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button><button type="button" class="btn2" data-rm-day="">+ Add home / online work</button></div>
+<div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button><button type="button" class="btn2" data-rm-day="">+ Add Remote Work</button></div>
 <div id="siProfile" tabindex="-1" hidden></div>
 <div class="lh"><p class="sub" style="margin:0" id="siSum" aria-live="polite"></p>
  <span><button type="button" class="btn2" id="siCsv">Export this view as CSV</button>
@@ -3995,7 +3995,7 @@ function adminDayEditor(day){
  return `<div class="day-edit-box" data-html2canvas-ignore="true">
   <h4>Admin: edit check-in / check-out times for this day</h4>`+
   (list.length?list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> &nbsp; In ${t12(r.tin)} &ndash; Out ${r.tout?t12(r.tout):'not recorded'}${r.working_summary?`<br><small>Work done: ${esc(r.working_summary)}</small>`:''}</span><button class="btn-edit" type="button" data-edit="${esc(String(r.id))}">Edit</button></div>`).join(''):'<p class="small" style="margin:0 0 8px">No entries yet for this day.</p>')+
-  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button> <button class="btn2" type="button" data-leave-day="${day}">+ Mark leave</button> <button class="btn2" type="button" data-rm-day="${day}">+ Add home / online work</button></div>`+
+  `<div style="margin-top:10px"><button class="btn2" type="button" data-add-day="${day}">+ Add entry for this day</button> <button class="btn2" type="button" data-leave-day="${day}">+ Mark leave</button> <button class="btn2" type="button" data-rm-day="${day}">+ Add Remote Work</button></div>`+
   rmSection(day)+
   `<h4 style="margin-top:14px">On leave (${lvOn(day).length})</h4>`+
   (lvOn(day).map(l=>`<div class="day-edit-row"><span><b>${esc(nm(l.sid))}</b>${l.note?' &ndash; '+esc(l.note):''}</span><button class="btn-edit" type="button" data-leave-del="${esc(String(l.id))}">Remove</button></div>`).join('')||'<p class="small" style="margin:0">Nobody is marked on leave.</p>')+`</div>`;
@@ -4836,7 +4836,7 @@ const siRemoteRow=r=>`<tr>
   <td data-l="ID">${siLink(r.sid,r.sid)}</td>
   <td data-l="In">-</td>
   <td data-l="Out">-</td>
-  <td data-l="Duration"><span class="dur">${esc(r.type)}</span><div class="small">${esc(rmTime(r))}</div></td>
+  <td data-l="Duration"><span class="dur">${esc(rmName(r.type))}</span><div class="small">${esc(rmTime(r))}</div></td>
   <td data-l="Activity" class="small">${esc(r.work)}${r.local?'<br>Saved on this device only':''}</td>
   <td data-l="Edit"><button type="button" class="btn-edit" data-rm-edit="${esc(String(r.id))}">Edit</button> <button type="button" class="btn-edit" data-rm-del="${esc(String(r.id))}">Remove</button></td></tr>`;
 function siField(){
@@ -4865,7 +4865,7 @@ function renderStudentLog(){
  }
  const list=siList(),id=sel.value,p=siPeriod(),lv=siLeaves(),rm=siRemote(),fw=siField();
  const mins=list.reduce((t,r)=>t+durMin(r),0),days=new Set(list.map(r=>r.date)).size;
- $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s), ${rm.length} home / online work entr${rm.length===1?'y':'ies'}, ${fw.length} field work entr${fw.length===1?'y':'ies'}.`;
+ $('#siSum').textContent=`${p.label}: ${list.length} entr${list.length===1?'y':'ies'}, ${new Set(list.map(r=>r.sid)).size} student(s), ${fmt(mins)} in total, ${lv.length} leave day(s), ${rm.length} Remote Work entr${rm.length===1?'y':'ies'}, ${fw.length} field work entr${fw.length===1?'y':'ies'}.`;
  $('#siEmpty').hidden=list.length+lv.length+rm.length+fw.length>0;
  $('#siTb').innerHTML=[...list,...lv.map(l=>({...l,leave:true,tin:''})),...rm.map(x=>({...x,remote:true})),...fw.map(x=>({...x,field:true}))]
   .sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin))
@@ -4889,12 +4889,12 @@ function renderStudentLog(){
  const line=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  box.innerHTML=`<div class="si-head"><div><h3>${esc(nm(id))}</h3><span class="small">ID ${esc(id)}</span></div>
    <button type="button" class="btn2" data-stu="">Back to all students</button></div>
-  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Home / online',rm.length],['Field work',fw.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="si-stats">${[['Days present',days],['Leave days',lv.length],['Remote Work',rm.length],['Field work',fw.length],['Entries',list.length],['Total time',fmt(mins)],['Average per day',fmt(days?Math.round(mins/days):0)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
   <dl>${line('Session',esc(info.session||'-'))}${line('Email',esc(info.email||'-'))}${line('Mobile',esc(info.mobile||'-'))}
   ${line('Projects',esc((info.projects||[]).join(', ')||'-'))}
   ${line('Research papers',papers.map(r=>esc(r.title+' ('+r.status+')')).join('<br>')||'-')}
   ${line('Activities in period',Object.entries(acts).map(([k,n])=>esc(k)+' × '+n).join('<br>')||'-')}
-  ${line('Home / online work in period',rm.map(r=>esc(r.date+', '+r.type+', '+rmTime(r))+'<br><span class="small">'+esc(r.work)+'</span>').join('<br>')||'-')}
+  ${line('Remote Work in period',rm.map(r=>esc(r.date+', '+rmName(r.type)+', '+rmTime(r))+'<br><span class="small">'+esc(r.work)+'</span>').join('<br>')||'-')}
   ${line('Field work in period',fw.map(r=>esc(r.date+', '+r.place)+' ('+t12(r.tin)+' – '+t12(r.tout)+')').join('<br>')||'-')}
   ${line('First and last visit',all.length?esc(all[0]+' and '+all[all.length-1]):'-')}</dl>`;
 }
@@ -4913,7 +4913,7 @@ $('#siCsv').onclick=()=>{
  const list=siList(),lv=siLeaves(),rm=siRemote(),fw=siField();
  if(!list.length&&!lv.length&&!rm.length&&!fw.length)return alert('Nothing to export for this period.');
  download('COOPLab_Student_Lab_Records_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
-  [['Date','Student','ID','In','Out','Duration','Activity','Home / online time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',r.type,r.work,rmTime(r)]),...fw.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])]);
+  [['Date','Student','ID','In','Out','Duration','Activity','Remote Work time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',rmName(r.type),r.work,rmTime(r)]),...fw.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])]);
 };
 (function(){const prev=render;render=function(){prev();renderStudentLog();syncRaFields();};})();
 
@@ -4925,10 +4925,19 @@ $('#siImg').onclick=async()=>{
  const data=[
   ...list.map(r=>[r.date,r.tin,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'-']),
   ...lv.map(r=>[r.date,'',nm(r.sid),r.sid,'-','-','On leave',r.note||'-']),
-  ...rm.map(r=>[r.date,r.tin||'',nm(r.sid),r.sid,'-','-',r.type+', '+rmTime(r),r.work||'-']),
-  ...fw.map(r=>[r.date,r.tin,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])
+  ...rm.map(r=>[r.date,r.tin||'',nm(r.sid),r.sid,'-','-',rmName(r.type)+', '+rmTime(r),r.work||'-']),
+
  ].sort((a,b)=>b[0].localeCompare(a[0])||String(b[1]).localeCompare(String(a[1])));
- if(!data.length)return alert('Nothing to export for this period.');
+ if(!data.length&&!fw.length)return alert('Nothing to export for this period.');
+ const td=v=>`<td>${esc(String(v))}</td>`;
+ const records={title:'Lab, leave and Remote Work records',empty:'No lab, leave or Remote Work records in this period.',
+  head:['Date','Student','ID','In','Out','Duration','Activity'],widths:[10,16,8,8,8,13,37],
+  rows:data.map(d=>[d[0],d[2],d[3],d[4],d[5],d[6],d[7]].map(td).join(''))};
+ const field={title:'Field work information',empty:'No field work records in this period.',
+  head:['Date','Student','ID','In – Out','Duration','Place','Activity and remarks','Photo'],widths:[10,15,8,11,8,17,21,10],
+  rows:[...fw].sort((a,b)=>b.date.localeCompare(a.date)||b.tin.localeCompare(a.tin)).map(r=>
+   [r.date,nm(r.sid),r.sid,t12(r.tin)+' – '+t12(r.tout),fmt(diff(r.tin,r.tout)),r.place||'-',[r.activity,r.remarks].filter(Boolean).join(' | ')||'-'].map(td).join('')+
+   `<td>${/^data:image\//.test(r.photo||'')?`<img src="${esc(r.photo)}" alt="" style="display:block;max-width:100%;max-height:90px">`:'-'}</td>`)};
  const btn=$('#siImg'),oldText=btn.textContent;
  btn.disabled=true;btn.textContent='Rendering HD image...';
  const id=$('#siStu').value,p=siPeriod(),who=id?nm(id)+' ('+id+')':'All students';
@@ -4946,11 +4955,7 @@ $('#siImg').onclick=async()=>{
      <div class="exp-sub">Department of Oceanography, University of Chittagong</div></div></div>
     <div class="exp-day"><div class="exp-date">Student Lab Records</div><div class="exp-meta">${esc(who)}</div></div>
    </div>
-   <div class="exp-body"><p style="margin:0 0 12px;font-size:17px">${esc(summary)}</p>
-    <table class="exp-table" style="font-size:17px;overflow-wrap:anywhere">
-     <colgroup>${[10,16,8,8,8,13,37].map(w=>`<col style="width:${w}%">`).join('')}</colgroup>
-     <thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th></tr></thead>
-     <tbody></tbody></table></div>
+   <div class="exp-body"><p style="margin:0 0 12px;font-size:17px">${esc(summary)}</p></div>
    <div class="exp-foot"><span></span><span>Developed by Md. Mazaharul Islam</span></div>`;
   host.appendChild(page);
   return page;
@@ -4958,15 +4963,33 @@ $('#siImg').onclick=async()=>{
  try{
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const pages=[makePage()];
-  for(const d of data){
-   let page=pages[pages.length-1],body=page.querySelector('tbody');
-   const tr=document.createElement('tr');
-   tr.innerHTML=[d[0],d[2],d[3],d[4],d[5],d[6],d[7]].map(v=>`<td>${esc(String(v))}</td>`).join('');
-   body.appendChild(tr);
-   const limit=page.getBoundingClientRect().top+1024-70;
-   if(body.children.length>1&&tr.getBoundingClientRect().bottom>limit){
-    page=makePage();pages.push(page);
-    page.querySelector('tbody').appendChild(tr);
+  const newTable=(page,sec,more)=>{
+   const box=document.createElement('div');
+   box.innerHTML=`<h3 style="margin:14px 0 8px;font-size:21px;color:#0a2540">${sec.title}${more?' (continued)':''}</h3>
+    <table class="exp-table" style="font-size:17px;overflow-wrap:anywhere">
+     <colgroup>${sec.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup>
+     <thead><tr>${sec.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody></tbody></table>`;
+   page.querySelector('.exp-body').appendChild(box);
+   return box;
+  };
+  const tooLow=(page,el)=>el.getBoundingClientRect().bottom>page.getBoundingClientRect().top+1024-70;
+  for(const sec of [records,field]){
+   let page=pages[pages.length-1],box=newTable(page,sec),onPage=0;
+   for(const html of (sec.rows.length?sec.rows:[`<td colspan="${sec.head.length}">${sec.empty}</td>`])){
+    const tr=document.createElement('tr');
+    tr.innerHTML=html;
+    box.querySelector('tbody').appendChild(tr);
+    for(const img of tr.querySelectorAll('img'))await img.decode().catch(()=>img.remove());
+    const hasOther=onPage>0||page.querySelectorAll('.exp-table').length>1;
+    if(tooLow(page,tr)&&hasOther){
+     const old=box;
+     page=makePage();pages.push(page);
+     box=newTable(page,sec,onPage>0);
+     box.querySelector('tbody').appendChild(tr);
+     if(!onPage)old.remove();
+     onPage=0;
+    }
+    onPage++;
    }
   }
   const base='COOPLab_Student_Lab_Records_'+(id||'all')+'_'+p.label.replace(/ /g,'_');
@@ -5065,6 +5088,7 @@ document.addEventListener('click',async e=>{
 const RM_LS='cooplab_remote_v1';
 const RM_TYPES=['Work from home','Online lab meeting','Online project meeting','Other lab-related work'];
 var rmRows=[]; /* var: the calendar may read this early */
+const rmName=t=>t==='Work from home'?'Remote Work':t;
 const rmOn=date=>(rmRows||[]).filter(r=>r.date===date);
 const rmLocal=()=>{try{return JSON.parse(localStorage.getItem(RM_LS))||[];}catch(e){return [];}};
 const rmTime=r=>r.tin&&r.tout?t12(r.tin)+' – '+t12(r.tout)+' ('+fmt(diff(r.tin,r.tout))+')':'Time not recorded';
@@ -5081,19 +5105,19 @@ async function loadRemote(){
 }
 function rmSection(day){
  const list=rmOn(day);
- return `<h4 style="margin-top:14px">Work from home / online (${list.length})</h4>`+
-  (list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> – ${esc(r.type)}<br><small>${esc(rmTime(r))}</small><br><small>Work done: ${esc(r.work)}</small>${r.local?'<br><small>Saved on this device only</small>':''}</span><span><button class="btn-edit" type="button" data-rm-edit="${esc(String(r.id))}">Edit</button> <button class="btn-edit" type="button" data-rm-del="${esc(String(r.id))}">Remove</button></span></div>`).join('')
-  ||'<p class="small" style="margin:0">No home or online work recorded.</p>');
+ return `<h4 style="margin-top:14px">Remote Work (${list.length})</h4>`+
+  (list.map(r=>`<div class="day-edit-row"><span><b>${esc(nm(r.sid))}</b> – ${esc(rmName(r.type))}<br><small>${esc(rmTime(r))}</small><br><small>Work done: ${esc(r.work)}</small>${r.local?'<br><small>Saved on this device only</small>':''}</span><span><button class="btn-edit" type="button" data-rm-edit="${esc(String(r.id))}">Edit</button> <button class="btn-edit" type="button" data-rm-del="${esc(String(r.id))}">Remove</button></span></div>`).join('')
+  ||'<p class="small" style="margin:0">No Remote Work recorded.</p>');
 }
 function openRemote(day,old,sid){
  if(!IS_ADMIN||$('#rmBack'))return;
  const d=document.createElement('div');
  d.id='rmBack';d.className='ed-back open';
- d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="rmTitle"><h3 id="rmTitle">${old?'Edit':'Add'} home / online work</h3>
+ d.innerHTML=`<div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="rmTitle"><h3 id="rmTitle">${old?'Edit':'Add'} Remote Work</h3>
   <p class="small" style="margin:0">Recorded separately. It does not add to lab hours.</p>
   <label for="rmSid">Student</label><select id="rmSid">${Object.keys(STUDENTS).sort((a,b)=>nm(a).localeCompare(nm(b))).map(i=>`<option value="${esc(i)}">${esc(nm(i))} (${esc(i)})</option>`).join('')}</select>
   <label for="rmDate">Date</label><input type="date" id="rmDate">
-  <label for="rmType">Type</label><select id="rmType">${RM_TYPES.map(t=>`<option>${t}</option>`).join('')}</select>
+  <label for="rmType">Type</label><select id="rmType">${RM_TYPES.map(t=>`<option value="${t}">${rmName(t)}</option>`).join('')}</select>
   <label>Start time (optional)</label><div class="tp" id="rmIn"></div>
   <label>End time (optional)</label><div class="tp" id="rmOut"></div>
   <label for="rmWork">Work done</label><input type="text" id="rmWork" maxlength="1500" placeholder="e.g. Joined lab meeting, revised manuscript">
@@ -5270,7 +5294,7 @@ function recItems(){
  fwRows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),'Field work: '+span(r.tin,r.tout,r.date),[r.activity,r.place,r.remarks].filter(Boolean).join(', ')));
  vsRows.forEach(r=>add('Visit',r.date,'',r.institute,(r.date>todayStr()?'Upcoming visit, ':'Visit, ')+r.count+' students','Coordinators: '+vsNames(r.coords)));
  if(IS_ADMIN){
-  rmRows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),r.type+': '+rmTime(r),r.work));
+  rmRows.forEach(r=>add('Student',r.date,r.tin,nm(r.sid),rmName(r.type)+': '+rmTime(r),r.work));
   lvRows.forEach(r=>add('Student',r.date,'',nm(r.sid),'On leave',r.note));
  }
  return out.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
