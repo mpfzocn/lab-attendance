@@ -557,6 +557,7 @@ body:not(.is-admin) #siBody,body.is-admin #siLogin{display:none}
   <div>
    <h1>Coastal Ocean Observation &amp; Prediction Lab (COOPLab)</h1>
    <p>Department of Oceanography, University of Chittagong</p>
+   <p>This dashboard was developed by Md. Mazaharul Islam.</p>
   </div>
  </div>
  <div class="clock">
@@ -860,7 +861,7 @@ A blank time uses the current time.
 <form id="f" autocomplete="off" onsubmit="return false">
 
 <label for="sid" style="margin-top:0">Student ID</label>
-<input id="sid" inputmode="numeric" maxlength="8" placeholder="e.g. 22902012">
+<input id="sid" maxlength="8" autocapitalize="off" spellcheck="false" placeholder="e.g. 22902012">
 
 <div id="who" aria-live="polite"></div>
 
@@ -996,7 +997,8 @@ No working summaries submitted yet today.
 <div class="rs-actions" style="margin-left:0"><button type="button" class="btn2" data-add-day="">+ Add entry</button><button type="button" class="btn2" data-leave-day="">+ Mark leave</button><button type="button" class="btn2" data-rm-day="">+ Add home / online work</button></div>
 <div id="siProfile" tabindex="-1" hidden></div>
 <div class="lh"><p class="sub" style="margin:0" id="siSum" aria-live="polite"></p>
- <button type="button" class="btn2" id="siCsv">Export this view as CSV</button></div>
+ <span><button type="button" class="btn2" id="siCsv">Export this view as CSV</button>
+ <button type="button" class="btn2" id="siImg">Export this view as HD Image (3:2)</button></span></div>
 <div class="sc"><table>
 <thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th><th>Edit</th></tr></thead>
 <tbody id="siTb"></tbody>
@@ -1834,7 +1836,7 @@ function setMsg(t,k){
 
 /* ---------- separate Working Summary list for the research associate ---------- */
 const RA_ID='16207119';
-const RA_TASKS=['Server Data Monitoring','Student Research Guidance','Supervisor-Assigned Tasks','Satcom Assigned Tasks','Satcom Meeting','Lab Meetings','Presentation Preparation','Lab Dashboard Review and Editing','Literature Review','Manuscript Preparation','Research Proposal Writing','GIS and Remote Sensing Analysis','Research Data Management','Training and Technical Support','Report Preparation','Institutional Visits and Outreach','Other Research-Related Work'];
+const RA_TASKS=['Server Data Monitoring','Student Research Guidance','Supervisor-Assigned Tasks','Satcom Assigned Tasks','Satcom Meeting','Lab Meetings','Presentation Preparation','Lab Dashboard Review and Editing','Literature Review','Manuscript Preparation','Research Proposal Writing','GIS and Remote Sensing Analysis','Research Data Management','Training and Technical Support','Tech Support & Reporting','Report Preparation','Institutional Visits and Outreach','Other Research-Related Work'];
 const STUDENT_TASKS_HTML=$('#workingSummary').innerHTML;
 let raListShown=false;
 function setSummaryList(id){
@@ -1848,12 +1850,29 @@ function setSummaryList(id){
 /* RA summaries appear in shared reports only for a signed-in admin */
 const summaryVisible=sid=>String(sid)!=='18207059'&&(IS_ADMIN||String(sid)!==RA_ID);
 
+/* "mz" is a short code for the research associate ID */
+function sidVal(){
+ const v=$('#sid').value.trim();
+ return v.toLowerCase()==='mz'?RA_ID:v;
+}
+/* research associate: Out time and Working Summary appear only after check in */
+function syncRaFields(){
+ const id=sidVal();
+ const hide=id===RA_ID&&!rows.some(r=>String(r.sid)===id&&isOpen(r));
+ const sel=$('#workingSummary');
+ [$('#lout'),$('#tout'),document.querySelector('label[for="workingSummary"]'),sel,sel.nextElementSibling]
+  .forEach(e=>e.style.display=hide?'none':'');
+ if(hide)set24('tout','');
+}
+
 $('#sid').oninput=async()=>{
- const id=$('#sid').value.trim();
+ const id=sidVal();
  setSummaryList(id);
+ syncRaFields();
  const w=$('#who');
  if(!STUDENTS[id]&&id.length>=8)await ensureStudent(id);
- if($('#sid').value.trim()!==id)return;
+ if(sidVal()!==id)return;
+ syncRaFields();
  if(STUDENTS[id]){
   const todays=rows.filter(r=>r.sid===id&&r.date===todayStr());
   const open=todays.filter(r=>!r.tout).sort((a,b)=>b.tin.localeCompare(a.tin))[0];
@@ -1923,7 +1942,7 @@ const openRowsOf=sid=>
 
 $('#bin').onclick=async()=>{
 
- const sid=$('#sid').value.trim();
+ const sid=sidVal();
  const date=$('#dt').value||todayStr();
  const tin=get24('tin');
  await ensureStudent(sid);
@@ -1981,7 +2000,7 @@ const SUMMARY_EXEMPT_IDS=
 
 $('#bout').onclick=async()=>{
 
- const sid=$('#sid').value.trim();
+ const sid=sidVal();
  await ensureStudent(sid);
 
  const tout=get24('tout');
@@ -4896,7 +4915,81 @@ $('#siCsv').onclick=()=>{
  download('COOPLab_Student_Lab_Records_'+($('#siStu').value||'all')+'_'+siPeriod().label.replace(/ /g,'_')+'.csv',
   [['Date','Student','ID','In','Out','Duration','Activity','Home / online time'],...list.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'']),...lv.map(r=>[r.date,nm(r.sid),r.sid,'','','On leave',r.note||'']),...rm.map(r=>[r.date,nm(r.sid),r.sid,'','',r.type,r.work,rmTime(r)]),...fw.map(r=>[r.date,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])]);
 };
-(function(){const prev=render;render=function(){prev();renderStudentLog();};})();
+(function(){const prev=render;render=function(){prev();renderStudentLog();syncRaFields();};})();
+
+/* Student Lab Records: HD 3:2 images, split into pages so the text stays readable */
+$('#siImg').onclick=async()=>{
+ if(!IS_ADMIN)return;
+ if(typeof html2canvas==='undefined')return alert('Image export library did not load. Check your internet connection and try again.');
+ const list=siList(),lv=siLeaves(),rm=siRemote(),fw=siField();
+ const data=[
+  ...list.map(r=>[r.date,r.tin,nm(r.sid),r.sid,t12(r.tin),siOut(r),fmt(durMin(r)),r.working_summary||'-']),
+  ...lv.map(r=>[r.date,'',nm(r.sid),r.sid,'-','-','On leave',r.note||'-']),
+  ...rm.map(r=>[r.date,r.tin||'',nm(r.sid),r.sid,'-','-',r.type+', '+rmTime(r),r.work||'-']),
+  ...fw.map(r=>[r.date,r.tin,nm(r.sid),r.sid,t12(r.tin),t12(r.tout),'Field work, '+fmt(diff(r.tin,r.tout)),[r.place,r.activity,r.remarks].filter(Boolean).join(' | ')])
+ ].sort((a,b)=>b[0].localeCompare(a[0])||String(b[1]).localeCompare(String(a[1])));
+ if(!data.length)return alert('Nothing to export for this period.');
+ const btn=$('#siImg'),oldText=btn.textContent;
+ btn.disabled=true;btn.textContent='Rendering HD image...';
+ const id=$('#siStu').value,p=siPeriod(),who=id?nm(id)+' ('+id+')':'All students';
+ const summary=$('#siSum').textContent;
+ const host=document.createElement('div');
+ host.id='expHost';
+ host.style.cssText='position:fixed;left:-20000px;top:0;width:1536px;z-index:-1;pointer-events:none';
+ document.body.appendChild(host);
+ const makePage=()=>{
+  const page=document.createElement('div');
+  page.className='exp-page';
+  page.innerHTML=`<div class="exp-head">
+    <div class="exp-brand"><div class="exp-mark">CU</div><div>
+     <div class="exp-title">Coastal Ocean Observation &amp; Prediction Lab (COOPLab)</div>
+     <div class="exp-sub">Department of Oceanography, University of Chittagong</div></div></div>
+    <div class="exp-day"><div class="exp-date">Student Lab Records</div><div class="exp-meta">${esc(who)}</div></div>
+   </div>
+   <div class="exp-body"><p style="margin:0 0 12px;font-size:17px">${esc(summary)}</p>
+    <table class="exp-table" style="font-size:17px;overflow-wrap:anywhere">
+     <colgroup>${[10,16,8,8,8,13,37].map(w=>`<col style="width:${w}%">`).join('')}</colgroup>
+     <thead><tr><th>Date</th><th>Student</th><th>ID</th><th>In</th><th>Out</th><th>Duration</th><th>Activity</th></tr></thead>
+     <tbody></tbody></table></div>
+   <div class="exp-foot"><span></span><span>Developed by Md. Mazaharul Islam</span></div>`;
+  host.appendChild(page);
+  return page;
+ };
+ try{
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  const pages=[makePage()];
+  for(const d of data){
+   let page=pages[pages.length-1],body=page.querySelector('tbody');
+   const tr=document.createElement('tr');
+   tr.innerHTML=[d[0],d[2],d[3],d[4],d[5],d[6],d[7]].map(v=>`<td>${esc(String(v))}</td>`).join('');
+   body.appendChild(tr);
+   const limit=page.getBoundingClientRect().top+1024-70;
+   if(body.children.length>1&&tr.getBoundingClientRect().bottom>limit){
+    page=makePage();pages.push(page);
+    page.querySelector('tbody').appendChild(tr);
+   }
+  }
+  const base='COOPLab_Student_Lab_Records_'+(id||'all')+'_'+p.label.replace(/ /g,'_');
+  for(let i=0;i<pages.length;i++){
+   pages[i].querySelector('.exp-foot span').textContent=p.label+(pages.length>1?' · Page '+(i+1)+' of '+pages.length:'');
+   const canvas=await html2canvas(pages[i],{width:1536,height:1024,scale:2.5,backgroundColor:'#ffffff',logging:false,windowWidth:1536,windowHeight:1024,
+    onclone:doc=>{const h=doc.getElementById('expHost');if(h){h.style.left='0';h.style.zIndex='0';[...h.children].forEach((c,j)=>c.style.display=j===i?'':'none');}}});
+   const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+   if(!blob)throw new Error('No image');
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download=base+(pages.length>1?'_page'+(i+1):'')+'.png';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+ }catch(e){
+  console.error(e);
+  alert('Image export failed. Please try again.');
+ }finally{
+  host.remove();
+  btn.disabled=false;btn.textContent=oldText;
+ }
+};
+
 
 /* ---------- student leave (admin only) ---------- */
 const LV_LS='cooplab_leave_v1';
